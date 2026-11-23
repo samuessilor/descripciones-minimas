@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
+import { CORREO_SOPORTE } from './BarraSuperior';
 import { Insignia } from './ui/insignia';
 
 /** Pie discreto: marca, nombre del producto y la promesa que mas importa a las usuarias (nada se borra). */
@@ -10,6 +11,12 @@ export function PieApp() {
         <p className="flex items-center gap-1.5">
           <ShieldCheck aria-hidden className="size-4 shrink-0 text-azul-700" />
           Nada de lo que escribes se borra: todo queda en el historial.
+        </p>
+        <p className="xl:hidden">
+          Realizado por Samuel Galeano · Soporte:{' '}
+          <a href={`mailto:${CORREO_SOPORTE}`} className="font-medium text-azul-700 underline underline-offset-2">
+            {CORREO_SOPORTE}
+          </a>
         </p>
         <p className="flex items-center gap-2">
           EssilorLuxottica · Supply Chain · Descripciones mínimas

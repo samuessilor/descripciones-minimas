@@ -5,6 +5,9 @@ import { BuscadorLupa } from './slots/BuscadorLupa';
 import { CampanaNotificaciones } from './slots/CampanaNotificaciones';
 import { cuentasDemo, sinLogin } from '@/server/cuentas-demo';
 
+/** Quien hizo la plataforma y a quien se le escribe si algo falla (barra superior y pie). */
+export const CORREO_SOPORTE = 'samuel.galeano@essilor.com.co';
+
 /**
  * Barra superior fija (10.1): logo · buscador (lupa) · campana · menu de usuario. Azul profundo, ancho
  * completo, 56 px. Las dos piezas del medio son SLOTS de otras areas (`slots/`): este archivo solo las
@@ -35,6 +38,15 @@ export function BarraSuperior({ usuario }: { usuario: UsuarioMenu }) {
         <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:justify-center lg:px-6">
           <BuscadorLupa />
         </div>
+
+        <p className="hidden shrink-0 text-right text-[0.6875rem] leading-tight text-white/80 xl:block">
+          Realizado por <span className="font-semibold text-white">Samuel Galeano</span>
+          <br />
+          Soporte:{' '}
+          <a href={`mailto:${CORREO_SOPORTE}`} className="rounded-sm underline decoration-white/40 underline-offset-2 hover:text-white hover:decoration-white">
+            {CORREO_SOPORTE}
+          </a>
+        </p>
 
         <div className="flex shrink-0 items-center gap-1">
           <CampanaNotificaciones />
