@@ -81,7 +81,8 @@ export const usuario = pgTable(
     }),
     check('usuario_rol_valido', sql`${t.rol} in ('admin','supervisor','solicitante','aduana','lector')`),
     check('usuario_email_minusculas', sql`${t.email} = lower(${t.email})`),
-    check('usuario_area_valida', sql`${t.area} is null or ${t.area} in ('Consumibles','Mantenimiento','Instrumentos','Marketing')`),
+    // La lista de areas es un catalogo que crece (`catalogo_item`, 0017): la base solo cuida la forma; que exista lo comprueba el servidor.
+    check('usuario_area_valida', sql`${t.area} is null or (btrim(${t.area}) <> '' and char_length(${t.area}) <= 60)`),
     // D-28: una agencia solo admite el rol `aduana`.
     check('usuario_agencia_solo_aduana', sql`${t.organizacionTipo} <> 'agencia' or ${t.rol} = 'aduana'`),
     index('usuario_organizacion_idx').on(t.organizacionId),

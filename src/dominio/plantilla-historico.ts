@@ -205,7 +205,7 @@ export interface ContextoImportacion {
   /** Hoy en Bogota (`YYYY-MM-DD`): ninguna fecha puede ser posterior. */
   hoy: string;
   /** Valores vigentes de los catalogos administrables. */
-  catalogos: { unidad_medida: readonly string[]; aspecto_fisico: readonly string[] };
+  catalogos: { unidad_medida: readonly string[]; aspecto_fisico: readonly string[]; area: readonly string[] };
 }
 
 export interface FilaInterpretada {
@@ -227,7 +227,7 @@ export interface FilaInterpretada {
 
 /** Un valor escrito en una lista administrable (unidad, aspecto) que el catalogo no tiene. */
 export interface ValorDesconocido {
-  catalogo: 'unidad_medida' | 'aspecto_fisico';
+  catalogo: 'unidad_medida' | 'aspecto_fisico' | 'area';
   valor: string;
 }
 
@@ -345,8 +345,10 @@ export function interpretarFila(filaExcel: number, celdas: Readonly<Record<strin
   if (sinFechaClasificacion && fechaSolicitud) avisos.push('Sin fecha de clasificación: se usa la de solicitud (los días en gestión salen en 0).');
 
   const textoArea = textoDeCelda(get('area_responsable'));
-  const area = textoArea === '' ? null : normalizarArea(textoArea);
-  if (textoArea !== '' && !area) errores.push(`Área «${textoArea}» no válida. Elige Consumibles, Mantenimiento, Instrumentos o Marketing.`);
+  const area = textoArea === '' ? null : normalizarArea(textoArea, ctx.catalogos.area);
+  if (textoArea !== '' && !area) {
+    errores.push(`Área «${textoArea}» no válida. Elige ${ctx.catalogos.area.join(', ')}; una nueva se crea antes desde «Crear cuenta».`);
+  }
 
   const valores: Array<[string, unknown]> = [];
   const mapa: Record<string, unknown> = {};

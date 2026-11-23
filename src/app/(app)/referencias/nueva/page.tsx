@@ -8,6 +8,7 @@ import { fechaBogota } from '@/dominio/dias-gestion';
 import { estaVacio } from '@/dominio/valores';
 import { puede } from '@/dominio/permisos';
 import { CAMPOS_SIMILAR } from '@/server/acciones/crear-referencia';
+import { listarAreas } from '@/server/areas';
 import { vistaFicha } from '@/server/politicas/referencias';
 import { exigirContexto } from '@/server/sesion';
 import { FormularioNueva, type OrigenSimilar } from './formulario-nueva';
@@ -29,6 +30,7 @@ export default async function NuevaReferencia({ searchParams }: { searchParams: 
     );
   }
 
+  const areas = await listarAreas(db);
   let origen: OrigenSimilar | null = null;
   let sinOrigen = false;
   if (similar && UUID.test(similar)) {
@@ -58,6 +60,7 @@ export default async function NuevaReferencia({ searchParams }: { searchParams: 
       <FormularioNueva
         codigoInicial={(codigo ?? '').slice(0, 80)}
         similar={origen}
+        areas={areas}
         areaInicial={origen?.area ?? (esArea(actor.area) ? actor.area : '')}
         hoy={fechaBogota(new Date())}
       />

@@ -10,14 +10,16 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asignacion, campoHistorial, referencia, usuario } from '@/db/esquema';
+import { catalogoItem } from '@/db/esquema';
 import { crearReferencia } from '@/server/acciones/crear-referencia';
+import { listarAreas } from '@/server/areas';
 import { cambiarRol, crearCuenta } from '@/server/acciones/usuarios';
 import { editarUsuario } from '@/server/acciones/usuarios-admin';
 import { cargarActorPorId, type Actor } from '@/server/politicas/actor';
 import { pendientesDe, resumenInicioDe } from '@/server/politicas/colaboracion';
 import { FILTROS_VACIOS, listarPagina } from '@/server/politicas/listado';
 import { tableroDe } from '@/server/politicas/tablero';
-import { asignarAAduana, nuevoEscenario, type Escenario } from './ayudas';
+import { crearSupervisora, asignarAAduana, nuevoEscenario, type Escenario } from './ayudas';
 import { escribir, llenarComoArea } from './ayudas-aduana';
 
 let e: Escenario;
@@ -114,6 +116,55 @@ describe('C2: el area del usuario es del catalogo', () => {
     // Una cuenta de agencia no tiene area interna.
     await editarUsuario(e.ctx(e.admin), { usuarioId: e.brian.usuarioId, nombre: 'Brian', area: 'Marketing' });
     expect((await cargarActorPorId(e.db, e.brian.usuarioId))?.area).toBeNull();
+  });
+});
+
+describe('areas nuevas: el administrador las crea desde la cuenta', () => {
+  it('crear una cuenta con un area nueva la agrega al catalogo y la deja en la cuenta; otra vez no la duplica', async () => {
+    expect(await listarAreas(e.db)).toEqual(['Consumibles', 'Mantenimiento', 'Instrumentos', 'Marketing']);
+    const r = await crearCuenta(e.ctx(e.admin), {
+      nombre: 'Área planeación insumos',
+      usuario: 'insumos.prueba',
+      organizacionId: e.orgInterna,
+      rol: 'solicitante',
+      areaNueva: 'Área insumos',
+    });
+    expect((await cargarActorPorId(e.db, r.id))?.area).toBe('Insumos');
+    expect(await listarAreas(e.db)).toEqual(['Consumibles', 'Mantenimiento', 'Instrumentos', 'Marketing', 'Insumos']);
+    // Escribirla igual (otra tilde, otras mayusculas) reutiliza la que existe.
+    const r2 = await crearCuenta(e.ctx(e.admin), { nombre: 'Otra', usuario: 'insumos.otra', organizacionId: e.orgInterna, rol: 'solicitante', areaNueva: 'INSUMOS' });
+    expect((await cargarActorPorId(e.db, r2.id))?.area).toBe('Insumos');
+    expect((await e.db.select().from(catalogoItem).where(eq(catalogoItem.catalogo, 'area'))).length).toBe(5);
+  });
+
+  it('desde la gestion de cuentas se cambia el area de una cuenta a una existente o a una nueva', async () => {
+    const r = await crearCuenta(e.ctx(e.admin), { nombre: 'Cuenta movil', usuario: 'movil.prueba', organizacionId: e.orgInterna, rol: 'solicitante', area: 'Consumibles' });
+    await editarUsuario(e.ctx(e.admin), { usuarioId: r.id, nombre: 'Cuenta movil', areaNueva: 'Logística' });
+    expect((await cargarActorPorId(e.db, r.id))?.area).toBe('Logística');
+    await editarUsuario(e.ctx(e.admin), { usuarioId: r.id, nombre: 'Cuenta movil', area: 'Insumos' });
+    expect((await cargarActorPorId(e.db, r.id))?.area).toBe('Insumos');
+  });
+
+  it('una referencia puede tener el area nueva como responsable, y la ficha solo acepta areas del catalogo', async () => {
+    const id = await crear(consumibles, 'Logística');
+    expect(await areaDe(id)).toBe('Logística');
+    await expect(crear(consumibles, 'Inventada')).rejects.toMatchObject({ codigo: 'VALIDACION' });
+  });
+
+  it('solo el administrador crea areas: la supervisora elige de la lista pero no crea una nueva', async () => {
+    const angie = await crearSupervisora(e);
+    await expect(
+      crearCuenta(e.ctx(angie), { nombre: 'X', usuario: 'x.supervisora', organizacionId: e.orgInterna, rol: 'solicitante', areaNueva: 'Compras' }),
+    ).rejects.toMatchObject({ codigo: 'SIN_PERMISO' });
+    expect(await listarAreas(e.db)).not.toContain('Compras');
+    const r = await crearCuenta(e.ctx(angie), { nombre: 'Y', usuario: 'y.supervisora', organizacionId: e.orgInterna, rol: 'solicitante', area: 'Insumos' });
+    expect((await cargarActorPorId(e.db, r.id))?.area).toBe('Insumos');
+  });
+
+  it('un nombre vacio o demasiado largo se rechaza', async () => {
+    await expect(
+      crearCuenta(e.ctx(e.admin), { nombre: 'Z', usuario: 'z.prueba', organizacionId: e.orgInterna, rol: 'solicitante', areaNueva: 'x'.repeat(60) }),
+    ).rejects.toMatchObject({ codigo: 'VALIDACION' });
   });
 });
 

@@ -8,7 +8,7 @@ import { columnaPorEncabezado, COLUMNAS_HISTORICO, fechaDeCelda, interpretarFila
 
 const ctx: ContextoImportacion = {
   hoy: '2026-11-10',
-  catalogos: { unidad_medida: ['Litros', 'Kilogramos', 'Unidades'], aspecto_fisico: ['Líquido', 'Sólido'] },
+  catalogos: { unidad_medida: ['Litros', 'Kilogramos', 'Unidades'], aspecto_fisico: ['Líquido', 'Sólido'], area: ['Consumibles', 'Mantenimiento', 'Instrumentos', 'Marketing'] },
 };
 
 const base: Record<string, Celda> = {

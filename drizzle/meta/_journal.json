@@ -120,6 +120,13 @@
       "when": 1794411423423,
       "tag": "0016_cuentas_y_agencias_retiradas",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795441960478,
+      "tag": "0017_areas_catalogo",
+      "breakpoints": true
     }
   ]
 }

@@ -445,3 +445,34 @@ test.describe('accesibilidad (axe) y movil 360 px', () => {
     });
   }
 });
+
+test('admin crea un área nueva desde «Crear cuenta» y después pasa otra cuenta a esa área desde su ficha', async ({ request, page }) => {
+  const AREA = `Insumos ${SUFIJO}`;
+  const planeacion = { nombre: `Planeación ${SUFIJO}`, usuario: `insumos-${SUFIJO}` };
+  const movil = { nombre: `Cuenta móvil ${SUFIJO}`, usuario: `movil-${SUFIJO}` };
+  await entrarComo(page, request, ADMIN);
+
+  // 1) El selector ofrece «Crear un área nueva…», pide el nombre y deja la cuenta en esa área.
+  await page.goto('/admin/usuarios/nueva');
+  await page.getByLabel(/^Nombre/).fill(planeacion.nombre);
+  await page.getByLabel('Usuario', { exact: true }).fill(planeacion.usuario);
+  await page.getByRole('radio', { name: /^Solicitante/ }).check();
+  await page.getByLabel(/^Área/).selectOption({ label: '＋ Crear un área nueva…' });
+  await page.getByLabel('Nombre del área nueva').fill(`Área ${AREA}`); // con el prefijo: se limpia
+  await pulsar(page.getByRole('button', { name: 'Crear la cuenta' }));
+  await expect(page.getByRole('heading', { name: `Cuenta creada: ${planeacion.nombre}` })).toBeVisible();
+
+  // 2) El área ya se ofrece en el formulario (sin duplicar el prefijo).
+  await page.goto('/admin/usuarios/nueva');
+  await expect(page.getByLabel(/^Área/).locator('option', { hasText: `Área ${AREA}` })).toHaveCount(1);
+
+  // 3) Una cuenta creada en Consumibles se pasa al área nueva desde la gestión de cuentas.
+  await crearCuenta(page, { nombre: movil.nombre, usuario: movil.usuario, organizacion: 'EssilorLuxottica [DESARROLLO]', rol: /^Solicitante/, area: 'Consumibles' });
+  await abrirCuenta(page, movil.nombre);
+  await expect(page.getByLabel(/^Área/)).toHaveValue('Consumibles');
+  await page.getByLabel(/^Área/).selectOption(AREA);
+  await pulsar(page.getByRole('button', { name: 'Guardar datos' }));
+  await expect(aviso(page, 'Guardamos los datos.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel(/^Área/)).toHaveValue(AREA);
+});

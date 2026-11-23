@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AREAS } from '@/dominio/areas';
+import { MAXIMO_AREA } from '@/dominio/areas';
 import { limpiarCaracteres } from '@/dominio/normalizacion';
 import { ErrorAccion } from './resultado';
 
@@ -9,10 +9,22 @@ import { ErrorAccion } from './resultado';
  */
 export const textoLimpio = () => z.string().transform(limpiarCaracteres);
 
-/** Area de un usuario interno (C2): una del catalogo fijo, o ninguna (`''`/ausente = sin area). */
+/**
+ * Area de un usuario interno (C2): una del catalogo, o ninguna (`''`/ausente = sin area). Aqui solo se mira la forma; que exista
+ * en el catalogo lo comprueba `server/areas.ts` dentro de la transaccion.
+ */
 export const areaUsuario = () =>
   z
-    .union([z.enum(AREAS), z.literal('')], 'Elige un área de la lista.')
+    .string('Elige un área de la lista.')
+    .trim()
+    .max(MAXIMO_AREA + 20, 'Elige un área de la lista.')
+    .nullish()
+    .transform((a) => a || null);
+
+/** Nombre de un area NUEVA que escribe el administrador en «Crear cuenta» (`''`/ausente = no crea ninguna). */
+export const areaNuevaUsuario = () =>
+  textoLimpio()
+    .pipe(z.string().trim().max(80, 'El nombre del área es muy largo (máximo 40 letras).'))
     .nullish()
     .transform((a) => a || null);
 

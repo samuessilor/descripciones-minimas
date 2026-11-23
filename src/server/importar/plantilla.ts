@@ -14,6 +14,8 @@ export const FILAS_PLANTILLA = 3000;
 export interface OpcionesPlantilla {
   unidades: readonly string[];
   aspectos: readonly string[];
+  /** Areas del catalogo; sin ella, las 4 de origen. */
+  areas?: readonly string[];
 }
 
 const AZUL = 'FF1F3A5F';
@@ -44,7 +46,7 @@ export async function crearPlantilla(opciones: OpcionesPlantilla): Promise<Buffe
   const paises = [...listarPaises().map((p) => p.nombre), 'No se conoce'];
   const columnasLista: Array<{ nombre: string; valores: readonly string[] }> = [
     { nombre: 'Tipo de producto', valores: OPCIONES_PLANTILLA.tipo },
-    { nombre: 'Área responsable', valores: AREAS },
+    { nombre: 'Área responsable', valores: opciones.areas ?? AREAS },
     { nombre: 'Reembolsable', valores: OPCIONES_PLANTILLA.reembolsable },
     { nombre: 'Tipo de empaque', valores: OPCIONES_PLANTILLA.empaque },
     { nombre: 'Requiere RIM', valores: OPCIONES_PLANTILLA.siNo },

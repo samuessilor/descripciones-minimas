@@ -46,7 +46,7 @@ export interface PlanImportacion {
 
 const LOTE_CONSULTA = 500;
 
-async function valoresDeCatalogo(db: Ejecutor, catalogo: 'unidad_medida' | 'aspecto_fisico'): Promise<string[]> {
+async function valoresDeCatalogo(db: Ejecutor, catalogo: 'unidad_medida' | 'aspecto_fisico' | 'area'): Promise<string[]> {
   const filas = await db
     .select({ valor: catalogoItem.valor })
     .from(catalogoItem)
@@ -55,8 +55,12 @@ async function valoresDeCatalogo(db: Ejecutor, catalogo: 'unidad_medida' | 'aspe
   return filas.map((f) => f.valor);
 }
 
-export async function listasDeCatalogos(db: Ejecutor): Promise<{ unidad_medida: string[]; aspecto_fisico: string[] }> {
-  return { unidad_medida: await valoresDeCatalogo(db, 'unidad_medida'), aspecto_fisico: await valoresDeCatalogo(db, 'aspecto_fisico') };
+export async function listasDeCatalogos(db: Ejecutor): Promise<{ unidad_medida: string[]; aspecto_fisico: string[]; area: string[] }> {
+  return {
+    unidad_medida: await valoresDeCatalogo(db, 'unidad_medida'),
+    aspecto_fisico: await valoresDeCatalogo(db, 'aspecto_fisico'),
+    area: await valoresDeCatalogo(db, 'area'),
+  };
 }
 
 export async function planificarImportacion(db: Ejecutor, filas: readonly FilaLeida[], ahora: Date = new Date()): Promise<PlanImportacion> {

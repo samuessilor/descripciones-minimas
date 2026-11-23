@@ -3,7 +3,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { catalogoItem } from '@/db/esquema';
 import type { Ejecutor } from '@/db/tipos';
 
-export type NombreCatalogo = 'unidad_medida' | 'aspecto_fisico' | 'sugerencia_empaque';
+export type NombreCatalogo = 'unidad_medida' | 'aspecto_fisico' | 'sugerencia_empaque' | 'area';
 
 export async function opcionesDeCatalogo(ej: Ejecutor, catalogo: NombreCatalogo): Promise<string[]> {
   const filas = await ej

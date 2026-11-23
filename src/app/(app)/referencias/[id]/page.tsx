@@ -31,9 +31,10 @@ export default async function PaginaFicha({ params }: { params: Promise<{ id: st
     throw e;
   }
 
-  const [unidades, aspectos, adjuntos, quien] = await Promise.all([
+  const [unidades, aspectos, areas, adjuntos, quien] = await Promise.all([
     opcionesDeCatalogo(db, 'unidad_medida'),
     opcionesDeCatalogo(db, 'aspecto_fisico'),
+    opcionesDeCatalogo(db, 'area'),
     listarAdjuntos(db, actor, id, ahora),
     responsablesPorParte(db, actor, [id], ahora),
   ]);
@@ -50,7 +51,7 @@ export default async function PaginaFicha({ params }: { params: Promise<{ id: st
         organizacionTipo: actor.organizacionTipo,
         creadaPorId,
       }}
-      catalogos={{ unidad_medida: unidades, aspecto_fisico: aspectos }}
+      catalogos={{ unidad_medida: unidades, aspecto_fisico: aspectos, area: areas }}
       paises={listarPaisesFrecuentes()}
       responsables={quien.get(id) ?? { producto: [], detalle: [], especificaciones: [], aduana: [] }}
     />

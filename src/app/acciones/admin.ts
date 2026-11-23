@@ -109,11 +109,13 @@ export async function crearCuentaAccion(_previo: EstadoAdmin, datos: FormData): 
       organizacionId: texto(datos, 'organizacionId'),
       rol: texto(datos, 'rol'),
       area: textoOpcional(datos, 'area'),
+      areaNueva: textoOpcional(datos, 'areaNueva'),
       encargado: textoOpcional(datos, 'encargado'),
     }),
   );
   if (!r.ok) return falloDeAlta(r);
   revalidatePath('/admin/usuarios');
+  revalidatePath('/admin/usuarios/nueva');
   revalidatePath('/admin');
   const cuenta = { id: r.data.id, nombre: r.data.nombre, usuario: r.data.usuario };
   // La clave solo viaja al navegador del administrador; con la supervisora la cuenta nace igual con su clave, que solo ve el administrador.
@@ -175,9 +177,9 @@ export async function restablecerClaveAccion(_previo: EstadoAdmin, datos: FormDa
 
 export async function editarUsuarioAccion(_previo: EstadoAdmin, datos: FormData): Promise<EstadoAdmin> {
   return correr(
-    (ctx) => editarUsuario(ctx, { usuarioId: texto(datos, 'usuarioId'), nombre: texto(datos, 'nombre'), area: textoOpcional(datos, 'area'), encargado: textoOpcional(datos, 'encargado') }),
+    (ctx) => editarUsuario(ctx, { usuarioId: texto(datos, 'usuarioId'), nombre: texto(datos, 'nombre'), area: textoOpcional(datos, 'area'), areaNueva: textoOpcional(datos, 'areaNueva'), encargado: textoOpcional(datos, 'encargado') }),
     () => ({ mensaje: 'Guardamos los datos.' }),
-    ['/admin/usuarios'],
+    ['/admin/usuarios', '/admin/usuarios/nueva'],
   );
 }
 

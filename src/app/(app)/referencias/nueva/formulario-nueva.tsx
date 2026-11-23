@@ -11,7 +11,7 @@ import { Boton } from '@/componentes/ui/button';
 import { GrupoRadios } from '@/componentes/ui/casilla';
 import { CampoFormulario } from '@/componentes/ui/campo-formulario';
 import { Campo, Seleccion } from '@/componentes/ui/input';
-import { AREAS, type Area } from '@/dominio/areas';
+import type { Area } from '@/dominio/areas';
 import { ETIQUETA_TIPO, TIPOS_PRODUCTO, type TipoProducto } from '@/dominio/campos';
 import type { RevisionCodigo } from '@/server/acciones/crear-referencia';
 
@@ -40,12 +40,15 @@ export function FormularioNueva({
   codigoInicial,
   similar,
   areaInicial,
+  areas,
   hoy,
 }: {
   codigoInicial: string;
   similar: OrigenSimilar | null;
   /** La de la referencia de origen o la del area de quien crea; se puede cambiar. */
   areaInicial: string;
+  /** Areas del catalogo (activas). */
+  areas: readonly string[];
   hoy: string;
 }) {
   const [estado, accion, pendiente] = useActionState(crearReferenciaAccion, INICIAL);
@@ -235,7 +238,7 @@ export function FormularioNueva({
               }}
             >
               <option value="">Elige el área</option>
-              {AREAS.map((a) => (
+              {(area && !areas.includes(area) ? [area, ...areas] : areas).map((a) => (
                 <option key={a} value={a}>
                   {a}
                 </option>

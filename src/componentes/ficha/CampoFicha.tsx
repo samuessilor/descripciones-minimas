@@ -11,7 +11,6 @@ import { DialogoConfirmacion } from '@/componentes/ui/dialogo';
 import { AreaTexto, Campo, Seleccion } from '@/componentes/ui/input';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { HistorialCampo } from '@/componentes/slots/HistorialCampo';
-import { AREAS, esArea } from '@/dominio/areas';
 import { parsearCantidad, parsearValorUnitario } from '@/dominio/cantidad';
 import { ETIQUETA_TIPO, TIPOS_PRODUCTO, ayudaPara, type CampoDef, type TipoProducto } from '@/dominio/campos';
 import { PAIS_NO_SE_CONOCE, nombrePais, type Pais } from '@/dominio/paises';
@@ -35,6 +34,7 @@ import {
 export interface OpcionesCatalogo {
   unidad_medida: string[];
   aspecto_fisico: string[];
+  area: string[];
 }
 
 export type FaseCampo = 'limpio' | 'sin_guardar' | 'guardando' | 'guardado' | 'error' | 'falta_motivo' | 'conflicto';
@@ -618,7 +618,7 @@ export function CampoFicha(props: PropsCampo) {
         return (
           <Seleccion {...comun} value={borrador.texto} onChange={(e) => cambiar({ ...borrador, texto: e.target.value }, true)}>
             <option value="">Elige el área</option>
-            {(borrador.texto === '' || esArea(borrador.texto) ? AREAS : [borrador.texto, ...AREAS]).map((a) => (
+            {(borrador.texto === '' || catalogos.area.includes(borrador.texto) ? catalogos.area : [borrador.texto, ...catalogos.area]).map((a) => (
               <option key={a} value={a}>
                 {a}
               </option>

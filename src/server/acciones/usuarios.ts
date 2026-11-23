@@ -23,7 +23,8 @@ import { ahoraDe, type Contexto } from '../politicas/actor';
 import { exigir, exigirCuentaTocable, exigirRolAsignable } from '../politicas/exigir';
 import { ErrorAccion, esViolacionUnica } from './resultado';
 import { filasDe, llamarBorrado } from '../sql';
-import { areaUsuario, parsear, textoLimpio } from './validacion';
+import { resolverAreaDeCuenta } from '../areas';
+import { areaNuevaUsuario, areaUsuario, parsear, textoLimpio } from './validacion';
 
 /** Clave del candado de la guarda «no dejar la plataforma sin administrador activo». */
 const CANDADO_ULTIMO_ADMIN = 7_301_001;
@@ -126,6 +127,8 @@ export const entradaCrearCuenta = z.object({
   organizacionId: z.uuid(),
   rol: z.enum(ROLES),
   area: areaUsuario(),
+  /** Area NUEVA (solo el administrador): se crea en el catalogo y queda como la de la cuenta. */
+  areaNueva: areaNuevaUsuario(),
   /** Opcional: nombre de quien lleva la cuenta del area hoy. La cuenta sigue siendo del area. */
   encargado: textoLimpio().pipe(z.string().trim().max(80)).nullish(),
 });
@@ -244,7 +247,7 @@ export async function crearCuenta(ctx: Contexto, entrada: unknown): Promise<Resu
 
   const regla = validarRolOrganizacion(e.rol, tipo);
   if (!regla.ok) throw new ErrorAccion('VALIDACION', regla.mensaje);
-  if (exigeArea(e.rol, tipo) && !e.area) {
+  if (exigeArea(e.rol, tipo) && !e.area && !e.areaNueva) {
     throw new ErrorAccion('VALIDACION', 'Revisa los datos marcados.', { problemas: [{ ruta: 'area', mensaje: MENSAJE_AREA_OBLIGATORIA }] });
   }
 
@@ -253,7 +256,9 @@ export async function crearCuenta(ctx: Contexto, entrada: unknown): Promise<Resu
   const claveTemporal = puede(ctx.actor, 'administrar') ? generada : null;
   try {
     return await ctx.db.transaction(async (tx) => {
-      const id = await insertarCuenta(ctx, tx, { ...e, organizacion: { id: org.id, nombre: org.nombre, tipo } }, hash, ahora, generada);
+      // Una agencia no tiene area interna (C3): ni se valida ni se crea nada en el catalogo.
+      const area = tipo === 'agencia' ? null : await resolverAreaDeCuenta(ctx, tx, e);
+      const id = await insertarCuenta(ctx, tx, { ...e, area, organizacion: { id: org.id, nombre: org.nombre, tipo } }, hash, ahora, generada);
       return { id, usuario: e.usuario, nombre: e.nombre, rol: e.rol, organizacionTipo: tipo, claveTemporal };
     });
   } catch (err) {

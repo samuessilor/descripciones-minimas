@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { FormularioCrearCuenta } from '@/componentes/admin/FormularioCrearCuenta';
 import { ContenedorLectura, EncabezadoPagina } from '@/componentes/ui/pagina';
 import { puede } from '@/dominio/permisos';
+import { listarAreas } from '@/server/areas';
 import { listarOrganizacionesAdmin } from '@/server/politicas/administracion';
 import { SinPermiso } from '@/componentes/ui/pantallas';
 import { contextoAdmin, param } from '../../_contexto';
@@ -13,6 +14,7 @@ export default async function CrearCuenta({ searchParams }: { searchParams: Prom
   if (!ctx) return <SinPermiso />;
   const sp = await searchParams;
   const organizaciones = (await listarOrganizacionesAdmin(ctx.db, ctx.actor)).filter((o) => o.activa);
+  const areas = await listarAreas(ctx.db);
   return (
     <ContenedorLectura>
       <EncabezadoPagina
@@ -26,6 +28,7 @@ export default async function CrearCuenta({ searchParams }: { searchParams: Prom
       />
       <FormularioCrearCuenta
         actorRol={ctx.actor.rol}
+        areas={areas}
         organizaciones={organizaciones.map((o) => ({ id: o.id, nombre: o.nombre, tipo: o.tipo }))}
         {...(param(sp.organizacion) ? { organizacionInicial: param(sp.organizacion) as string } : {})}
       />

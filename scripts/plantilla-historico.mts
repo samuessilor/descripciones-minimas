@@ -23,6 +23,7 @@ if (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`)) {
 
 let unidades: readonly string[] = UNIDADES_MEDIDA;
 let aspectos: readonly string[] = ASPECTOS_FISICOS;
+let areas: readonly string[] | undefined;
 if (args.includes('--desde-bd')) {
   const c = cargarConfig();
   const conexion = crearConexion({ url: c.DATABASE_URL_UNPOOLED ?? c.DATABASE_URL, pgliteDir: c.PGLITE_DIR });
@@ -30,11 +31,12 @@ if (args.includes('--desde-bd')) {
     const l = await listasDeCatalogos(conexion.db);
     if (l.unidad_medida.length > 0) unidades = l.unidad_medida;
     if (l.aspecto_fisico.length > 0) aspectos = l.aspecto_fisico;
+    if (l.area.length > 0) areas = l.area;
   } finally {
     await conexion.cerrar();
   }
 }
 
 mkdirSync(dirname(salida), { recursive: true });
-writeFileSync(salida, await crearPlantilla({ unidades, aspectos }));
+writeFileSync(salida, await crearPlantilla({ unidades, aspectos, ...(areas ? { areas } : {}) }));
 console.log(`✔ Plantilla en ${salida}`);

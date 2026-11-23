@@ -71,7 +71,7 @@ export interface CampoDef {
   /** Maximo de caracteres para campos de texto. */
   maximo?: number;
   /** Catalogo administrable que alimenta la lista (se valida en el servidor). */
-  catalogo?: 'unidad_medida' | 'aspecto_fisico';
+  catalogo?: 'unidad_medida' | 'aspecto_fisico' | 'area';
   /** Admite la marca «No aplica» (`{ no_aplica: true }`), que cuenta como diligenciado. Es el texto de la casilla. */
   noAplica?: string;
   /** Opciones fijas de una lista (sin catalogo administrable). Se valida en el servidor. */
@@ -138,11 +138,11 @@ export const CAMPOS: readonly CampoDef[] = [
     clave: 'tipo_producto', etiqueta: 'Tipo de producto', seccion: 'producto', grupo: 'C', fila: 5, confianza: 'F',
     tipoDato: 'tipo_producto', reglas: TODOS_O,
   }),
-  // Area duena de la referencia (catalogo fijo `AREAS`): sus cuentas la ven en «Para mí» y reciben las solicitudes de
+  // Area duena de la referencia (catalogo `area`, lo crece el administrador): sus cuentas la ven en «Para mí» y reciben las solicitudes de
   // la aduana. No se deriva del tipo. Obligatoria: se elige al crear y cuenta en «faltan» si queda vacia.
   def({
     clave: 'area_responsable', etiqueta: 'Área responsable', seccion: 'producto', grupo: 'C', fila: 33, confianza: 'F',
-    tipoDato: 'area', reglas: TODOS_O,
+    tipoDato: 'area', catalogo: 'area', reglas: TODOS_O,
     ayuda: 'El área a la que le pertenece la referencia. Sus personas la verán en «Para mí».',
   }),
   def({

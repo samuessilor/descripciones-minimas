@@ -10,7 +10,8 @@ import { auditar } from '../auditoria';
 import { ahoraDe, type Contexto } from '../politicas/actor';
 import { exigir, exigirCuentaTocable } from '../politicas/exigir';
 import { ErrorAccion } from './resultado';
-import { areaUsuario, parsear, textoLimpio } from './validacion';
+import { resolverAreaDeCuenta } from '../areas';
+import { areaNuevaUsuario, areaUsuario, parsear, textoLimpio } from './validacion';
 
 // ---- Editar -------------------------------------------------------------------------------------
 
@@ -18,6 +19,7 @@ export const entradaEditarUsuario = z.object({
   usuarioId: z.uuid(),
   nombre: textoLimpio().pipe(z.string().trim().min(1, 'Escribe el nombre.').max(200)),
   area: areaUsuario(),
+  areaNueva: areaNuevaUsuario(),
   encargado: textoLimpio().pipe(z.string().trim().max(80)).nullish(),
 });
 
@@ -30,7 +32,7 @@ export async function editarUsuario(ctx: Contexto, entrada: unknown): Promise<{ 
     if (!u || u.eliminadoEn) throw new ErrorAccion('NO_ENCONTRADO', 'No encontramos ese usuario.');
     exigirCuentaTocable(ctx.actor, u.rol);
     // Una cuenta de agencia no tiene area interna (C3).
-    const area = u.organizacionTipo === 'agencia' ? null : e.area;
+    const area = u.organizacionTipo === 'agencia' ? null : await resolverAreaDeCuenta(ctx, tx, e, u.area);
     if (exigeArea(u.rol, u.organizacionTipo) && !area) {
       throw new ErrorAccion('VALIDACION', 'Revisa los datos marcados.', { problemas: [{ ruta: 'area', mensaje: MENSAJE_AREA_OBLIGATORIA }] });
     }

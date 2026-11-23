@@ -13,7 +13,8 @@ import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { referencia } from '@/db/esquema';
 import type { Tx } from '@/db/tipos';
-import { AREAS, esArea } from '@/dominio/areas';
+import { MAXIMO_AREA, esArea } from '@/dominio/areas';
+import { exigirAreaDelCatalogo } from '../areas';
 import { esVisible, getCampo, TIPOS_PRODUCTO, type TipoProducto } from '@/dominio/campos';
 import { compararFechas, fechaBogota } from '@/dominio/dias-gestion';
 import { escaparLike, normalizarCodigo } from '@/dominio/normalizacion';
@@ -31,7 +32,7 @@ export const entradaCrearReferencia = z.object({
   nombreProducto: textoLimpio().pipe(z.string().trim().min(1, 'Escribe la descripción según factura.').max(500)),
   tipoProducto: z.enum(TIPOS_PRODUCTO),
   /** Area responsable (P4). Si no llega (API, pruebas), se toma la de la referencia de origen o la de quien crea; si no hay, queda pendiente. */
-  areaResponsable: z.enum(AREAS, 'Elige el área responsable.').optional(),
+  areaResponsable: z.string('Elige el área responsable.').trim().min(1, 'Elige el área responsable.').max(MAXIMO_AREA + 20).optional(),
   fechaSolicitud: z.string().optional(),
   similarDe: z.uuid().optional(),
 });
@@ -180,7 +181,8 @@ export async function crearReferencia(ctx: Contexto, entrada: unknown): Promise<
         ['fecha_solicitud', fechaSolicitud],
       ];
       const areaOrigen = origen?.datos?.area_responsable?.v;
-      const area = e.areaResponsable ?? (esArea(areaOrigen) ? areaOrigen : null) ?? (esArea(actor.area) ? actor.area : null);
+      const areaElegida = e.areaResponsable ? await exigirAreaDelCatalogo(tx, e.areaResponsable, { ruta: 'areaResponsable' }) : null;
+      const area = areaElegida ?? (esArea(areaOrigen) ? areaOrigen : null) ?? (esArea(actor.area) ? actor.area : null);
       if (area) iniciales.push(['area_responsable', area]);
       for (const [campo, valor] of iniciales) {
         const r = await aplicarEscritura(tx, actor, ficha, {

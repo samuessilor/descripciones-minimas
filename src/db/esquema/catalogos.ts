@@ -22,7 +22,7 @@ export const catalogoItem = pgTable(
     unique('catalogo_item_unico').on(t.catalogo, t.valor),
     check(
       'catalogo_item_catalogo_valido',
-      sql`${t.catalogo} in ('unidad_medida','aspecto_fisico','sugerencia_empaque')`,
+      sql`${t.catalogo} in ('unidad_medida','aspecto_fisico','sugerencia_empaque','area')`,
     ),
   ],
 );

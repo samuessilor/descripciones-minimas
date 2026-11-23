@@ -9,11 +9,12 @@ import { botonVariantes } from '@/componentes/ui/button';
 import { CampoFormulario } from '@/componentes/ui/campo-formulario';
 import { GrupoRadios } from '@/componentes/ui/casilla';
 import { Campo, Seleccion } from '@/componentes/ui/input';
-import { AREAS, exigeArea, nombreDeArea } from '@/dominio/areas';
+import { exigeArea } from '@/dominio/areas';
 import { normalizarUsuario } from '@/dominio/credenciales';
 import { puede, puedeAsignarRol, ROLES, type Rol } from '@/dominio/permisos';
 import { FormularioAccion } from './acciones';
 import { CredencialesEntrega } from './CredencialesEntrega';
+import { SelectorAreaCuenta } from './SelectorAreaCuenta';
 import { ROL_DESCRIPCION, ROL_ETIQUETA } from './formato';
 
 interface Org {
@@ -37,7 +38,18 @@ interface Creada {
  * no crea administradores ni supervisoras: el servidor lo exige y aqui ni se ofrecen). Una cuenta de area (Consumibles, Mantenimiento...) es la forma normal: a esa cuenta se le envian las
  * referencias de su area. Si la organizacion es una agencia, el unico rol es `aduana` (D-28).
  */
-export function FormularioCrearCuenta({ organizaciones, organizacionInicial, actorRol }: { organizaciones: Org[]; organizacionInicial?: string; actorRol: Rol }) {
+export function FormularioCrearCuenta({
+  organizaciones,
+  organizacionInicial,
+  actorRol,
+  areas,
+}: {
+  organizaciones: Org[];
+  organizacionInicial?: string;
+  actorRol: Rol;
+  /** Areas del catalogo (activas): se eligen o, si es el administrador, se crea una nueva. */
+  areas: readonly string[];
+}) {
   const administrador = puede({ rol: actorRol }, 'administrar');
   const internas = organizaciones.filter((o) => o.tipo === 'interna');
   const agencias = organizaciones.filter((o) => o.tipo === 'agencia');
@@ -185,18 +197,7 @@ export function FormularioCrearCuenta({ organizaciones, organizacionInicial, act
 
           {areaObligatoria ? (
             <div className="grid gap-5 sm:grid-cols-2">
-              <CampoFormulario etiqueta="Área" ayuda="La cuenta es del área: ve en «Para mí» lo de esa área y recibe lo que le envíen." error={estado.errores?.area}>
-                {(p) => (
-                  <Seleccion {...p} name="area" defaultValue="" required>
-                    <option value="">Elige el área…</option>
-                    {AREAS.map((a) => (
-                      <option key={a} value={a}>
-                        {nombreDeArea(a)}
-                      </option>
-                    ))}
-                  </Seleccion>
-                )}
-              </CampoFormulario>
+              <SelectorAreaCuenta areas={areas} obligatoria puedeCrear={administrador} />
               <CampoFormulario etiqueta="Encargado del área" ayuda="Opcional. Quién lleva hoy la cuenta." opcional error={estado.errores?.encargado}>
                 {(p) => <Campo {...p} name="encargado" autoComplete="off" maxLength={80} />}
               </CampoFormulario>

@@ -8,6 +8,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { catalogoItem, partidaArancelaria, restriccionPlantilla } from '@/db/esquema';
 import type { Ejecutor } from '@/db/tipos';
+import { AREAS } from '@/dominio/areas';
 
 /** «Unidad» paso a «Unidades» y se agrego «Paquete» (reunion con el area, 2026-10-29). */
 export const UNIDADES_MEDIDA = ['Litros', 'Kilogramos', 'Galones', 'Gramos', 'Unidades', 'Paquete'] as const;
@@ -56,6 +57,7 @@ export async function sembrarDatosMaestros(ej: Ejecutor): Promise<void> {
     ...UNIDADES_MEDIDA.map((valor, i) => ({ catalogo: 'unidad_medida', valor, orden: i })),
     ...ASPECTOS_FISICOS.map((valor, i) => ({ catalogo: 'aspecto_fisico', valor, orden: i })),
     ...SUGERENCIAS_EMPAQUE.map((valor, i) => ({ catalogo: 'sugerencia_empaque', valor, orden: i })),
+    ...AREAS.map((valor, i) => ({ catalogo: 'area', valor, orden: i })),
   ];
   const nuevos = await ej.insert(catalogoItem).values(items).onConflictDoNothing().returning({ catalogo: catalogoItem.catalogo, valor: catalogoItem.valor });
   // Una base sembrada antes tenia «Unidad»: al aparecer «Unidades» por primera vez, «Unidad» deja de ofrecerse. Las fichas

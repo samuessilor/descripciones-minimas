@@ -6,6 +6,7 @@ import { BotonAccion, FormularioAccion } from '@/componentes/admin/acciones';
 import { CampoAdmin, RadiosAdmin } from '@/componentes/admin/campos';
 import { fechaHora, hace, plural, ROL_DESCRIPCION, ROL_ETIQUETA } from '@/componentes/admin/formato';
 import { Dato, Datos, EstadosUsuario, InsigniaRol, InsigniaTipoOrg, Seccion } from '@/componentes/admin/piezas';
+import { SelectorAreaCuenta } from '@/componentes/admin/SelectorAreaCuenta';
 import { PanelCambiarOrganizacion, PanelDesactivar } from '@/componentes/admin/ReasignacionUsuario';
 import { TextoCopiable } from '@/componentes/admin/TextoCopiable';
 import { RestablecerClave } from '@/componentes/admin/RestablecerClave';
@@ -13,8 +14,9 @@ import { VerClave } from '@/componentes/admin/VerClave';
 import { Aviso } from '@/componentes/ui/aviso';
 import { Avatar, nombreVisible } from '@/componentes/ui/avatar';
 import { EncabezadoPagina } from '@/componentes/ui/pagina';
-import { AREAS, esArea, exigeArea } from '@/dominio/areas';
+import { exigeArea } from '@/dominio/areas';
 import { ROLES, puede, puedeAsignarRol, puedeTocarCuenta } from '@/dominio/permisos';
+import { listarAreas } from '@/server/areas';
 import {
   candidatosReasignacion,
   contarAdminsActivos,
@@ -88,6 +90,7 @@ export default async function AdminUsuario({ params }: { params: Promise<{ id: s
     diagnosticoBorradoCuenta(ctx.db, u.id),
   ]);
 
+  const areas = await listarAreas(ctx.db);
   const entregaClaves = puede(ctx.actor, 'administrar');
   const rolesAsignables = ROLES.filter((r) => puedeAsignarRol(ctx.actor, r));
   const esYo = u.id === ctx.actor.usuarioId;
@@ -119,21 +122,13 @@ export default async function AdminUsuario({ params }: { params: Promise<{ id: s
               <div className="grid gap-5 sm:grid-cols-2">
                 <CampoAdmin nombre="nombre" etiqueta="Nombre completo" defaultValue={u.nombre} maxLength={200} required />
                 {esAgencia ? null : (
-                  <CampoAdmin
-                    nombre="area"
-                    etiqueta="Área"
+                  <SelectorAreaCuenta
+                    areas={areas}
+                    inicial={u.area ?? ''}
+                    obligatoria={exigeArea(u.rol, u.organizacionTipo)}
+                    puedeCrear={puede(ctx.actor, 'administrar')}
                     ayuda="Ve en «Para mí» las referencias de su área y recibe las solicitudes de la aduana sobre ellas."
-                    opcional={!exigeArea(u.rol, u.organizacionTipo)}
-                    control="seleccion"
-                    defaultValue={esArea(u.area) ? u.area : ''}
-                  >
-                    <option value="">{exigeArea(u.rol, u.organizacionTipo) ? 'Elige el área…' : 'Sin área'}</option>
-                    {AREAS.map((a) => (
-                      <option key={a} value={a}>
-                        {a}
-                      </option>
-                    ))}
-                  </CampoAdmin>
+                  />
                 )}
                 {esAgencia ? null : (
                   <CampoAdmin
