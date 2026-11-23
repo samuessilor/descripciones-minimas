@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
-import { CORREO_SOPORTE } from './BarraSuperior';
+import { CORREO_SOPORTE } from '@/dominio/soporte';
 import { Insignia } from './ui/insignia';
 
 /** Pie discreto: marca, nombre del producto y la promesa que mas importa a las usuarias (nada se borra). */

@@ -4,6 +4,7 @@ import { Estado } from '@/componentes/Estado';
 import { AnillosLente } from '@/componentes/ui/decoracion';
 import { Insignia } from '@/componentes/ui/insignia';
 import { BarraProgreso } from '@/componentes/ui/progreso';
+import { CORREO_SOPORTE } from '@/dominio/soporte';
 
 /**
  * Pantallas publicas (entrada). Panel azul oscuro con composicion tipografica y una miniatura de «hoja de
@@ -66,6 +67,12 @@ export default function LayoutPublico({ children }: { children: ReactNode }) {
               <Logo alto={20} />
             </span>
             <p className="font-display text-sm font-bold tracking-tight text-azul-200 lg:hidden">Descripciones mínimas · Supply Chain</p>
+            <p className="text-xs text-azul-200 lg:hidden">
+              Realizado por Samuel Galeano · Soporte:{' '}
+              <a href={`mailto:${CORREO_SOPORTE}`} className="underline underline-offset-2">
+                {CORREO_SOPORTE}
+              </a>
+            </p>
           </div>
 
           <div className="hidden space-y-8 lg:block">
@@ -82,7 +89,15 @@ export default function LayoutPublico({ children }: { children: ReactNode }) {
             <MiniFicha />
           </div>
 
-          <p className="hidden text-sm text-azul-300 lg:block">Supply Chain · Descripciones mínimas</p>
+          <div className="hidden space-y-1 text-sm text-azul-300 lg:block">
+            <p>Supply Chain · Descripciones mínimas</p>
+            <p>
+              Realizado por <span className="font-semibold text-white">Samuel Galeano</span> · Soporte:{' '}
+              <a href={`mailto:${CORREO_SOPORTE}`} className="rounded-sm underline underline-offset-2 hover:text-white">
+                {CORREO_SOPORTE}
+              </a>
+            </p>
+          </div>
         </div>
       </aside>
 

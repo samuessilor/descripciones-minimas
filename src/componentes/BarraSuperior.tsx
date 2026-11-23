@@ -3,10 +3,8 @@ import { Logo } from './Logo';
 import { MenuUsuario, type UsuarioMenu } from './MenuUsuario';
 import { BuscadorLupa } from './slots/BuscadorLupa';
 import { CampanaNotificaciones } from './slots/CampanaNotificaciones';
+import { CORREO_SOPORTE } from '@/dominio/soporte';
 import { cuentasDemo, sinLogin } from '@/server/cuentas-demo';
-
-/** Quien hizo la plataforma y a quien se le escribe si algo falla (barra superior y pie). */
-export const CORREO_SOPORTE = 'samuel.galeano@essilor.com.co';
 
 /**
  * Barra superior fija (10.1): logo · buscador (lupa) · campana · menu de usuario. Azul profundo, ancho
