@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCampo } from '@/dominio/campos';
 import {
   ROLES,
-  alcanceExcel,
+  actorDeExportacion,
   autorVisible,
   comentarioVisible,
   esGestor,
@@ -114,12 +114,15 @@ describe('matriz de permisos 3.3 (rol x accion)', () => {
     expect(visibilidadesComentarioPermitidas('lector')).toEqual([]);
   });
 
-  it('excel: admin, supervisora y solicitante todo; aduana y lector solo lo que ven', () => {
-    expect(alcanceExcel('admin')).toBe('todo');
-    expect(alcanceExcel('supervisor')).toBe('todo');
-    expect(alcanceExcel('solicitante')).toBe('todo');
-    expect(alcanceExcel('aduana')).toBe('visible');
-    expect(alcanceExcel('lector')).toBe('visible');
+  it('excel: «Toda la base» es la misma para todas las cuentas; «Lo que veo en la lista» sigue recortado por rol', () => {
+    const agencia = { ...actor('aduana'), organizacionTipo: 'agencia' as const };
+    expect(actorDeExportacion(agencia, 'toda')).toEqual({ ...agencia, rol: 'lector', organizacionTipo: 'interna' });
+    expect(actorDeExportacion(agencia, 'filtrado')).toBe(agencia);
+    for (const rol of ['admin', 'supervisor', 'solicitante', 'lector'] as const) {
+      const a = actor(rol);
+      expect(actorDeExportacion(a, 'toda'), rol).toBe(a);
+      expect(actorDeExportacion(a, 'filtrado'), rol).toBe(a);
+    }
   });
 });
 

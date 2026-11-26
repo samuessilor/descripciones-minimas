@@ -121,7 +121,7 @@ describe('bandeja y Excel con vista total', () => {
     expect((await resumenInicioDe(e.db, e.edward, T0)).sinResponsable).toBeNull();
   });
 
-  it('el Excel de la supervisora trae toda la base (como el administrador); el de la aduana solo lo suyo', async () => {
+  it('«Toda la base» es igual para supervisora, administrador y aduana; «Lo que veo» de la aduana solo trae lo suyo', async () => {
     const f = await nuevaFicha(e, { codigo: 'SUP-XLS-1' });
     await asignarAAduana(e, f, e.brian);
     await nuevaFicha(e, { codigo: 'SUP-XLS-2' });
@@ -129,6 +129,7 @@ describe('bandeja y Excel con vista total', () => {
     const deAdmin = await contarExportable(e.ctx(e.admin, T0), undefined);
     const deBrianB = await contarExportable(e.ctx(e.brianB, T0), undefined);
     expect(deAngie.toda).toBe(deAdmin.toda);
-    expect(deAngie.toda).toBeGreaterThan(deBrianB.toda);
+    expect(deBrianB.toda).toBe(deAdmin.toda);
+    expect(deAngie.filtrado).toBeGreaterThan(deBrianB.filtrado);
   });
 });

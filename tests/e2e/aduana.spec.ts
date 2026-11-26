@@ -279,6 +279,15 @@ test('Excel: se descarga, se abre y trae la referencia clasificada con su color 
   await expect(p.getByText('Excel descargado').first()).toBeVisible();
 });
 
+test('«Entrar de nuevo» pide la contraseña aunque la sesión siga abierta; sin esa marca, /entrar redirige', async () => {
+  const p = aduana.page;
+  await p.goto('/entrar?siguiente=%2Freferencias');
+  await expect(p).toHaveURL(/\/referencias$/);
+  await p.goto('/entrar?reautenticar=1&siguiente=%2Freferencias');
+  await expect(p.getByLabel('Usuario')).toBeVisible();
+  await expect(p.getByRole('button', { name: 'Entrar' })).toBeVisible();
+});
+
 test('la zona ya está montada en la ficha real, bajo las tres secciones', async () => {
   const p = aduana.page;
   await p.goto(`/referencias/${idFicha}`);
@@ -287,19 +296,23 @@ test('la zona ya está montada en la ficha real, bajo las tres secciones', async
   await p.screenshot({ path: `${CAPTURAS}/42-ficha-real-aduana.png`, fullPage: true });
 });
 
-test('la agencia B no ve la referencia de la agencia A (404) ni en el Excel', async ({ browser, request }) => {
+test('la agencia B no abre la referencia de la agencia A (404) ni la tiene en «Lo que veo»; «Toda la base» si la trae', async ({ browser, request }) => {
   const b = await contextoAutenticado(browser, request, 'aduana-b@desarrollo.invalid');
   const r = await b.page.goto(`/aduana-dev/${idFicha}`);
   expect(r?.status()).toBe(404);
-  const csv = await b.page.request.get('/api/exportar?alcance=toda');
-  expect(csv.ok()).toBe(true);
-  const libro = new ExcelJS.Workbook();
-  await libro.xlsx.load((await csv.body()) as unknown as ArrayBuffer);
-  let hay = false;
-  libro.getWorksheet('Base')!.eachRow((fila) => {
-    if (fila.getCell(1).text === CODIGO) hay = true;
-  });
-  expect(hay).toBe(false);
+  async function trae(alcance: 'filtrado' | 'toda'): Promise<boolean> {
+    const csv = await b.page.request.get(`/api/exportar?alcance=${alcance}`);
+    expect(csv.ok()).toBe(true);
+    const libro = new ExcelJS.Workbook();
+    await libro.xlsx.load((await csv.body()) as unknown as ArrayBuffer);
+    let hay = false;
+    libro.getWorksheet('Base')!.eachRow((fila) => {
+      if (fila.getCell(1).text === CODIGO) hay = true;
+    });
+    return hay;
+  }
+  expect(await trae('filtrado')).toBe(false);
+  expect(await trae('toda')).toBe(true);
   await b.contexto.close();
 });
 

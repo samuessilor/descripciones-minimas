@@ -118,8 +118,13 @@ export function visibilidadesComentarioPermitidas(rol: Rol): Array<'interno' | '
   return ['interno', 'todos'];
 }
 
-export function alcanceExcel(rol: Rol): 'todo' | 'visible' {
-  return esGestor(rol) || rol === 'solicitante' ? 'todo' : 'visible';
+/**
+ * Con que ojos se arma el Excel. «Toda la base» es la misma para todas las cuentas (pedido del 2026-11-26): una agencia la recibe como
+ * una cuenta interna de consulta, con todas las fichas, los nombres y el historial. SOLO sirve para leer esa descarga: el permiso, el
+ * limite de uso, la sesion reciente y la auditoria siguen siendo los de la persona real. «Lo que veo en la lista» no cambia.
+ */
+export function actorDeExportacion<A extends ActorLike>(actor: A, alcance: 'filtrado' | 'toda'): A {
+  return alcance === 'toda' && actor.rol === 'aduana' ? { ...actor, rol: 'lector', organizacionTipo: 'interna' } : actor;
 }
 
 // ---- Escritura por campo ---------------------------------------------------------------------

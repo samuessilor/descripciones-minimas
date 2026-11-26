@@ -18,7 +18,7 @@ import { colorFicha, type ColorFicha, type EstadoFicha } from '@/dominio/estado'
 import type { TipoOrganizacion } from '@/dominio/permisos';
 import { condicionPartida, condicionTexto } from '../acciones/buscar';
 import type { Actor } from './actor';
-import { sinHistorico } from './historico';
+import { esHistorico, sinHistorico } from './historico';
 import { condicionVisible, nombreDeAutor } from './referencias';
 import { areaQueResponde, areasConCuenta, condicionSinResponsable } from './responsable-area';
 
@@ -48,6 +48,8 @@ export interface FiltrosListado {
   q: string;
   /** Prefijo de partida arancelaria tal como se escribio (`8421.39`); el filtro compara solo los digitos. */
   partida: string;
+  /** «Ver toda la base»: muestra tambien el historico importado en «Todas». Apagado por defecto; solo cuentas internas. */
+  conHistorico: boolean;
   orden: OrdenListado;
   pagina: number;
 }
@@ -60,6 +62,7 @@ export const FILTROS_VACIOS: FiltrosListado = {
   sinResponsable: false,
   q: '',
   partida: '',
+  conHistorico: false,
   orden: 'recientes',
   pagina: 1,
 };
@@ -83,6 +86,7 @@ export function filtrosDesdeParametros(p: Record<string, Param>): FiltrosListado
     sinResponsable: uno(p.sinResponsable) === '1',
     q: uno(p.q).slice(0, 120),
     partida: prefijoPartida(uno(p.partida)) ? uno(p.partida).trim().slice(0, 13) : '',
+    conHistorico: uno(p.historico) === '1',
     orden: (ORDENES as readonly string[]).includes(orden) ? (orden as OrdenListado) : 'recientes',
     pagina: Number.isFinite(pagina) && pagina >= 1 ? Math.min(pagina, 10_000) : 1,
   };
@@ -98,6 +102,7 @@ export function parametrosDeFiltros(f: Partial<FiltrosListado>): URLSearchParams
   if (f.sinResponsable) u.set('sinResponsable', '1');
   if (f.q) u.set('q', f.q);
   if (f.partida) u.set('partida', f.partida);
+  if (f.conHistorico) u.set('historico', '1');
   if (f.orden && f.orden !== 'recientes') u.set('orden', f.orden);
   if (f.pagina && f.pagina > 1) u.set('pagina', String(f.pagina));
   return u;
@@ -137,7 +142,10 @@ export interface ResultadoListado {
   desde: number;
   hasta: number;
   contadores: { amarillas: number; verdes: number };
-  /** Cuantas del total son del historico importado (solo en «Clasificadas» sin busqueda; el contador de la pestaña no las suma). */
+  /**
+   * Cuantas del total son del historico importado, para decirlo junto al total: en «Clasificadas», o en «Todas» con «Ver toda la base»
+   * (siempre sin busqueda). Con la opcion apagada, el contador de la pestaña no las suma.
+   */
   historico: number;
   /** Agencias entre las que se puede filtrar (solo roles internos). */
   agencias: Array<{ id: string; nombre: string }>;
@@ -196,12 +204,14 @@ export async function listarPagina(ej: Ejecutor, actor: Actor, f: FiltrosListado
   const condEstado: SQL[] = [archivadas ? sql`${referencia.archivadaEn} is not null` : sql`${referencia.archivadaEn} is null`];
   if (!archivadas && f.estado === 'amarillas') condEstado.push(sql`${referencia.estado} <> 'CLASIFICADA'`);
   if (!archivadas && f.estado === 'verdes') condEstado.push(sql`${referencia.estado} = 'CLASIFICADA'`);
-  // El historico importado solo sale en «Clasificadas», al buscar y en archivadas; nunca suma en los contadores sin busqueda.
+  // El historico importado sale en «Clasificadas», al buscar, en archivadas y cuando se enciende «Ver toda la base»; en los
+  // contadores solo suma al buscar o con la opcion encendida.
   const buscando = hayBusqueda(f);
-  if (!archivadas && !buscando && f.estado !== 'verdes') condEstado.push(sinHistorico());
+  const todaLaBase = buscando || (f.conHistorico && actor.organizacionTipo === 'interna');
+  if (!archivadas && !todaLaBase && f.estado !== 'verdes') condEstado.push(sinHistorico());
 
   const donde = and(...base, ...condEstado) as SQL;
-  const dondeContadores = and(...base, sql`${referencia.archivadaEn} is null`, ...(buscando ? [] : [sinHistorico()])) as SQL;
+  const dondeContadores = and(...base, sql`${referencia.archivadaEn} is null`, ...(todaLaBase ? [] : [sinHistorico()])) as SQL;
 
   const [[total], [cont]] = await Promise.all([
     ej.select({ n: sql<number>`count(*)::int` }).from(referencia).where(donde),
@@ -209,12 +219,19 @@ export async function listarPagina(ej: Ejecutor, actor: Actor, f: FiltrosListado
       .select({
         amarillas: sql<number>`(count(*) filter (where ${referencia.estado} <> 'CLASIFICADA'))::int`,
         verdes: sql<number>`(count(*) filter (where ${referencia.estado} = 'CLASIFICADA'))::int`,
+        historicas: sql<number>`(count(*) filter (where ${esHistorico()}))::int`,
       })
       .from(referencia)
       .where(dondeContadores),
   ]);
 
   const n = total?.n ?? 0;
+  // En «Clasificadas» con la opcion apagada, los contadores no traen el historico: es la diferencia entre la lista y la pestaña.
+  let historico = 0;
+  if (!buscando && !archivadas) {
+    if (todaLaBase) historico = f.estado === 'amarillas' ? 0 : (cont?.historicas ?? 0);
+    else if (f.estado === 'verdes') historico = Math.max(0, n - (cont?.verdes ?? 0));
+  }
   const paginas = Math.max(1, Math.ceil(n / POR_PAGINA));
   const pagina = Math.min(f.pagina, paginas);
 
@@ -322,7 +339,7 @@ export async function listarPagina(ej: Ejecutor, actor: Actor, f: FiltrosListado
     desde: n === 0 ? 0 : (pagina - 1) * POR_PAGINA + 1,
     hasta: (pagina - 1) * POR_PAGINA + vista.length,
     contadores: { amarillas: cont?.amarillas ?? 0, verdes: cont?.verdes ?? 0 },
-    historico: f.estado === 'verdes' && !buscando ? Math.max(0, n - (cont?.verdes ?? 0)) : 0,
+    historico,
     agencias,
   };
 }

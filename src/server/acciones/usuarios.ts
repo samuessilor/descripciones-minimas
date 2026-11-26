@@ -9,6 +9,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { account, asignacion, claveEntrega, notificacion, organizacion, usuario } from '@/db/esquema';
 import type { Ejecutor, Tx } from '@/db/tipos';
+import { esCuentaDelHistorico } from '@/dominio/historico-importado';
 import { exigeArea, MENSAJE_AREA_OBLIGATORIA } from '@/dominio/areas';
 import { correoSinCorreo, normalizarUsuario, USUARIO_AYUDA, validarUsuario } from '@/dominio/credenciales';
 import { ROLES, puede, validarRolOrganizacion, type Rol, type TipoOrganizacion } from '@/dominio/permisos';
@@ -174,12 +175,15 @@ export async function insertarCuenta(
   // mensaje diria «correo» cuando lo repetido es el usuario.
   const [yaUsuario] = await tx.select({ id: usuario.id }).from(usuario).where(eq(usuario.username, c.usuario)).limit(1);
   if (yaUsuario) throw CHOQUE_USUARIO;
+  const correo = c.email ? c.email : correoSinCorreo(c.usuario);
+  // Ese correo identifica la cuenta del historico: una persona con el quedaria tomada por ella.
+  if (esCuentaDelHistorico(correo)) throw new ErrorAccion('VALIDACION', 'Ese usuario está reservado para el sistema. Escribe otro.');
   const [u] = await tx
     .insert(usuario)
     .values({
       nombre: c.nombre,
       username: c.usuario,
-      email: c.email ? c.email : correoSinCorreo(c.usuario),
+      email: correo,
       organizacionId: c.organizacion.id,
       organizacionTipo: c.organizacion.tipo,
       rol: c.rol,
@@ -280,7 +284,7 @@ export async function restablecerClave(ctx: Contexto, entrada: unknown): Promise
   return ctx.db.transaction(async (tx) => {
     const [u] = await tx.select().from(usuario).where(eq(usuario.id, usuarioId)).for('update').limit(1);
     if (!u || u.eliminadoEn) throw new ErrorAccion('NO_ENCONTRADO', 'No encontramos ese usuario.');
-    exigirCuentaTocable(ctx.actor, u.rol);
+    exigirCuentaTocable(ctx.actor, u);
     const [cred] = await tx
       .select({ id: account.id })
       .from(account)
@@ -334,7 +338,7 @@ export async function verClaveEntrega(ctx: Contexto, entrada: unknown): Promise<
   return ctx.db.transaction(async (tx) => {
     const [u] = await tx.select().from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
     if (!u || u.eliminadoEn) throw new ErrorAccion('NO_ENCONTRADO', 'No encontramos ese usuario.');
-    exigirCuentaTocable(ctx.actor, u.rol);
+    exigirCuentaTocable(ctx.actor, u);
     const [fila] = await tx.select().from(claveEntrega).where(eq(claveEntrega.usuarioId, u.id)).limit(1);
     const clave = fila ? descifrarClave(fila.cifrada, u.id) : null;
     if (clave) {
@@ -380,7 +384,7 @@ export async function desactivarUsuario(ctx: Contexto, entrada: unknown): Promis
     await serializarGuardaUltimoAdmin(tx);
     const [u] = await tx.select().from(usuario).where(eq(usuario.id, e.usuarioId)).for('update').limit(1);
     if (!u || u.eliminadoEn) throw new ErrorAccion('NO_ENCONTRADO', 'No encontramos ese usuario.');
-    exigirCuentaTocable(ctx.actor, u.rol);
+    exigirCuentaTocable(ctx.actor, u);
 
     if (u.rol === 'admin' && u.activo) {
       const otros = await tx
@@ -415,8 +419,8 @@ export async function reactivarUsuario(ctx: Contexto, entrada: unknown): Promise
   const { usuarioId } = parsear(z.object({ usuarioId: z.uuid() }), entrada);
   const ahora = ahoraDe(ctx);
   await ctx.db.transaction(async (tx) => {
-    const [objetivo] = await tx.select({ rol: usuario.rol }).from(usuario).where(eq(usuario.id, usuarioId)).for('update').limit(1);
-    if (objetivo) exigirCuentaTocable(ctx.actor, objetivo.rol);
+    const [objetivo] = await tx.select({ rol: usuario.rol, email: usuario.email }).from(usuario).where(eq(usuario.id, usuarioId)).for('update').limit(1);
+    if (objetivo) exigirCuentaTocable(ctx.actor, objetivo);
     const r = await tx
       .update(usuario)
       .set({ activo: true, actualizadoEn: ahora })
@@ -444,7 +448,7 @@ export async function cambiarRol(ctx: Contexto, entrada: unknown): Promise<{ ok:
     await serializarGuardaUltimoAdmin(tx);
     const [u] = await tx.select().from(usuario).where(eq(usuario.id, e.usuarioId)).for('update').limit(1);
     if (!u || u.eliminadoEn) throw new ErrorAccion('NO_ENCONTRADO', 'No encontramos ese usuario.');
-    exigirCuentaTocable(ctx.actor, u.rol);
+    exigirCuentaTocable(ctx.actor, u);
     const regla = validarRolOrganizacion(e.rol, u.organizacionTipo as TipoOrganizacion);
     if (!regla.ok) throw new ErrorAccion('VALIDACION', regla.mensaje);
     if (u.rol === e.rol) return; // sin cambio: no se escribe ni se audita
@@ -495,7 +499,7 @@ export async function cambiarOrganizacion(ctx: Contexto, entrada: unknown): Prom
   await ctx.db.transaction(async (tx) => {
     const [u] = await tx.select().from(usuario).where(eq(usuario.id, e.usuarioId)).for('update').limit(1);
     if (!u || u.eliminadoEn) throw new ErrorAccion('NO_ENCONTRADO', 'No encontramos ese usuario.');
-    exigirCuentaTocable(ctx.actor, u.rol);
+    exigirCuentaTocable(ctx.actor, u);
     if (u.organizacionId === org.id) return; // sin cambio
     const regla = validarRolOrganizacion(u.rol as Rol, org.tipo as TipoOrganizacion);
     if (!regla.ok) throw new ErrorAccion('VALIDACION', regla.mensaje);
@@ -581,7 +585,7 @@ export async function eliminarCuenta(ctx: Contexto, entrada: unknown): Promise<{
     await serializarGuardaUltimoAdmin(tx);
     const [u] = await tx.select().from(usuario).where(eq(usuario.id, usuarioId)).for('update').limit(1);
     if (!u || u.eliminadoEn) throw new ErrorAccion('NO_ENCONTRADO', 'No encontramos ese usuario.');
-    exigirCuentaTocable(ctx.actor, u.rol);
+    exigirCuentaTocable(ctx.actor, u);
     if (u.id === ctx.actor.usuarioId) throw new ErrorAccion('VALIDACION', 'No puedes eliminar tu propia cuenta. Pídele a otro administrador que lo haga.');
     if (u.rol === 'admin' && u.activo) {
       const otros = await tx

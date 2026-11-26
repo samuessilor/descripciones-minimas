@@ -1,6 +1,7 @@
 /**
- * Exportacion de la base a Excel (SPEC 15.1, 12.4 `exportarBase`). Respeta la visibilidad del actor (una agencia
- * exporta solo lo que ve), los filtros de la lista, registra una fila en `auditoria` y entrega el libro en streaming.
+ * Exportacion de la base a Excel (SPEC 15.1, 12.4 `exportarBase`). «Lo que veo en la lista» respeta la visibilidad del
+ * actor y los filtros; «Toda la base» es la misma para todas las cuentas, incluidas las agencias (`actorDeExportacion`).
+ * Registra una fila en `auditoria` y entrega el libro en streaming.
  *
  * Dos pasos para que la memoria sea constante: (1) una consulta de ids ordenados (la visibilidad y los filtros se
  * resuelven en SQL), (2) el libro se escribe por lotes de LOTE ids. Despues de `Base` y `Resumen de estado` va la hoja
@@ -13,7 +14,7 @@ import { asignacion, referencia, usuario } from '@/db/esquema';
 import type { Ejecutor } from '@/db/tipos';
 import { TIPOS_PRODUCTO, type TipoProducto } from '@/dominio/campos';
 import { nombreSinMarca } from '@/dominio/colaboracion';
-import { puede } from '@/dominio/permisos';
+import { actorDeExportacion, puede } from '@/dominio/permisos';
 import { auditar } from '../auditoria';
 import { limitarTasa, REGLAS_TASA } from '../limite-tasa';
 import { ahoraDe, type Actor, type Contexto } from '../politicas/actor';
@@ -44,6 +45,8 @@ export interface FiltrosExportacion {
   sinResponsable?: boolean;
   /** Prefijo de partida arancelaria, con o sin puntos (L3, igual que el listado). */
   partida?: string;
+  /** «Ver toda la base» encendido en el listado (solo cuentas internas). */
+  conHistorico?: boolean;
 }
 
 export interface EntradaExportar {
@@ -89,22 +92,24 @@ function describirFiltros(f: FiltrosExportacion | undefined, incluirArchivadas: 
   if (f?.agencia) l.push('Con una agencia');
   if (f?.sinResponsable) l.push('Sin responsable');
   if (f?.partida) l.push(`Partida: ${f.partida}`);
+  if (f?.conHistorico) l.push('Con el histórico');
   if (incluirArchivadas) l.push('Con archivadas');
   return l;
 }
 
 /** Condicion SQL de lo que el actor puede exportar con esos filtros. */
 function condiciones(actor: Actor, ahora: Date, e: EntradaExportar): SQL | undefined {
-  const partes: Array<SQL | undefined> = [condicionVisible(actor, ahora)];
+  const partes: Array<SQL | undefined> = [condicionVisible(actorDeExportacion(actor, e.alcance), ahora)];
   const f = e.alcance === 'filtrado' ? (e.filtros ?? {}) : {};
   const soloArchivadas = f.estado === 'archivadas';
 
   if (soloArchivadas) partes.push(isNotNull(referencia.archivadaEn));
   else if (!e.incluirArchivadas) partes.push(isNull(referencia.archivadaEn));
 
-  // «Lo que veo en la lista» sigue a la lista: el historico importado solo si esta en «Clasificadas», archivadas o buscando.
-  // «Toda la base» lo trae siempre.
-  if (e.alcance === 'filtrado' && f.estado !== 'verdes' && !soloArchivadas && !hayBusqueda(f)) partes.push(sinHistorico());
+  // «Lo que veo en la lista» sigue a la lista: el historico importado solo si esta en «Clasificadas», archivadas, buscando o con
+  // «Ver toda la base» encendido. «Toda la base» lo trae siempre.
+  const pidioHistorico = !!f.conHistorico && actor.organizacionTipo === 'interna';
+  if (e.alcance === 'filtrado' && f.estado !== 'verdes' && !soloArchivadas && !hayBusqueda(f) && !pidioHistorico) partes.push(sinHistorico());
 
   if (f.estado === 'amarillas') partes.push(sql`${referencia.estado} <> 'CLASIFICADA'`);
   if (f.estado === 'verdes') partes.push(eq(referencia.estado, 'CLASIFICADA'));
@@ -161,8 +166,11 @@ export async function exportarBase(ctx: Contexto, entrada: EntradaExportar): Pro
   ).map((r) => r.id);
 
   const nombreArchivo = nombreDeArchivo(ahora);
-  const incluirArchivadas = !!entrada.incluirArchivadas || entrada.filtros?.estado === 'archivadas';
-  const filtros = entrada.alcance === 'filtrado' ? describirFiltros(entrada.filtros, !!entrada.incluirArchivadas) : [];
+  // Los filtros (y con ellos la pestaña «Archivadas») solo cuentan en «Lo que veo en la lista».
+  const aplicados = entrada.alcance === 'filtrado' ? entrada.filtros : undefined;
+  const incluirArchivadas = !!entrada.incluirArchivadas || aplicados?.estado === 'archivadas';
+  const visibles = aplicados && actor.organizacionTipo !== 'interna' ? { ...aplicados, conHistorico: false } : aplicados;
+  const filtros = entrada.alcance === 'filtrado' ? describirFiltros(visibles, !!entrada.incluirArchivadas) : [];
 
   await auditar(ctx.db, {
     usuarioId: actor.usuarioId,
@@ -179,21 +187,23 @@ export async function exportarBase(ctx: Contexto, entrada: EntradaExportar): Pro
     exportadoPor: nombreSinMarca(actor.nombre),
     rol: actor.rol,
     fecha: `${fecha.slice(0, 4)}-${fecha.slice(4, 6)}-${fecha.slice(6, 8)} ${hora.slice(0, 2)}:${hora.slice(2, 4)}`,
-    alcance: entrada.alcance === 'toda' ? 'Toda la base que puedes ver' : 'Lo que se veía en la lista',
+    alcance: entrada.alcance === 'toda' ? 'Toda la base' : 'Lo que se veía en la lista',
     filtros,
     filas: ids.length,
     incluyeArchivadas: incluirArchivadas,
   };
 
-  const nombres = new NombresUsuarios(actor);
+  // Nombres, filas e historial se leen con los ojos de la descarga; el permiso y la auditoria de arriba, con los de la persona.
+  const lector = actorDeExportacion(actor, entrada.alcance);
+  const nombres = new NombresUsuarios(lector);
   const lotes = async function* () {
     for (let i = 0; i < ids.length; i += LOTE) {
-      yield await filasDeLote({ ej: ctx.db as Ejecutor, actor, ahora, nombres }, ids.slice(i, i + LOTE));
+      yield await filasDeLote({ ej: ctx.db as Ejecutor, actor: lector, ahora, nombres }, ids.slice(i, i + LOTE));
     }
   };
 
   const { salida, flujo, cancelada } = flujoDeDescarga();
-  escribirLibro(salida, { lotes, leyenda, historial: () => cargarHistorial({ ej: ctx.db as Ejecutor, actor, nombres }, donde) }).catch((err: unknown) => {
+  escribirLibro(salida, { lotes, leyenda, historial: () => cargarHistorial({ ej: ctx.db as Ejecutor, actor: lector, nombres }, donde) }).catch((err: unknown) => {
     // Si la persona cerro la descarga, escribir falla a proposito: no es un error del servidor.
     if (cancelada()) return;
     console.error('[exportar] fallo al escribir el libro', err);

@@ -14,7 +14,7 @@ import { contarExportable } from '@/server/exportar';
 import { aplicarImportacion, planificarImportacion } from '@/server/importar/historico';
 import { leerLibro } from '@/server/importar/leer-libro';
 import { recientesDe, resumenInicioDe } from '@/server/politicas/colaboracion';
-import { FILTROS_VACIOS, listarPagina, type FiltrosListado } from '@/server/politicas/listado';
+import { FILTROS_VACIOS, filtrosDesdeParametros, listarPagina, parametrosDeFiltros, type FiltrosListado } from '@/server/politicas/listado';
 import { tableroDe } from '@/server/politicas/tablero';
 import { nuevaFicha, nuevoEscenario, type Escenario } from './ayudas';
 
@@ -107,6 +107,34 @@ describe('el historico importado no satura la vista', () => {
     expect(await contarExportable(ctx, undefined)).toEqual({ filtrado: 2, toda: 4 });
     expect(await contarExportable(ctx, { estado: 'verdes' })).toEqual({ filtrado: 3, toda: 4 });
     expect(await contarExportable(ctx, { q: 'antiguo' })).toEqual({ filtrado: 2, toda: 4 });
+  });
+
+  it('«Ver toda la base» (opcion apagada por defecto) lo muestra en «Todas» y lo suma en los contadores', async () => {
+    const r = await lista({ conHistorico: true });
+    expect(codigos(r)).toEqual(['HIST-001', 'HIST-002', 'VIVA-ABIERTA', 'VIVA-CERRADA']);
+    expect(r.total).toBe(4);
+    expect(r.contadores).toEqual({ amarillas: 1, verdes: 3 });
+    expect(r.historico).toBe(2);
+    const verdes = await lista({ conHistorico: true, estado: 'verdes' });
+    expect([verdes.total, verdes.contadores.verdes, verdes.historico]).toEqual([3, 3, 2]);
+    const pendientes = await lista({ conHistorico: true, estado: 'amarillas' });
+    expect([codigos(pendientes), pendientes.historico]).toEqual([['VIVA-ABIERTA'], 0]);
+  });
+
+  it('la opcion viaja en la direccion y solo la usan las cuentas internas', async () => {
+    expect(FILTROS_VACIOS.conHistorico).toBe(false);
+    expect(filtrosDesdeParametros({}).conHistorico).toBe(false);
+    expect(filtrosDesdeParametros({ historico: '1' }).conHistorico).toBe(true);
+    expect(parametrosDeFiltros({ conHistorico: true }).toString()).toBe('historico=1');
+    expect(parametrosDeFiltros({ conHistorico: false }).toString()).toBe('');
+    const agencia = await listarPagina(e.db, e.brian, { ...FILTROS_VACIOS, conHistorico: true }, AHORA);
+    expect([agencia.total, agencia.historico]).toEqual([0, 0]);
+  });
+
+  it('«Lo que veo en la lista» tambien lo trae cuando la opcion esta encendida', async () => {
+    const ctx = e.ctx(e.admin, AHORA);
+    expect(await contarExportable(ctx, { conHistorico: true })).toEqual({ filtrado: 4, toda: 4 });
+    expect(await contarExportable(e.ctx(e.brian, AHORA), { conHistorico: true })).toEqual({ filtrado: 0, toda: 4 });
   });
 
   it('si se reabre vuelve a verse en todas partes', async () => {

@@ -17,6 +17,11 @@ export const CORREO_HISTORICO = 'historico-importado@sin-correo.invalid';
 /** Texto que se agrega a «Informacion adicional» cuando la fila no la trae: asi la ficha dice de donde viene. */
 export const NOTA_HISTORICO = 'Referencia cargada del histórico anterior a la plataforma.';
 
+/** La cuenta del historico es del sistema: el historico se reconoce por ella, asi que nadie la cambia ni la elimina. */
+export function esCuentaDelHistorico(correo: string): boolean {
+  return correo === CORREO_HISTORICO;
+}
+
 export function esEventoImportado(e: { origen: string; tipoEvento: string }): boolean {
   return e.origen === 'sistema' && e.tipoEvento === 'fijar';
 }

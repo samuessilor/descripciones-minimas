@@ -15,6 +15,7 @@ import { Aviso } from '@/componentes/ui/aviso';
 import { Avatar, nombreVisible } from '@/componentes/ui/avatar';
 import { EncabezadoPagina } from '@/componentes/ui/pagina';
 import { exigeArea } from '@/dominio/areas';
+import { esCuentaDelHistorico } from '@/dominio/historico-importado';
 import { ROLES, puede, puedeAsignarRol, puedeTocarCuenta } from '@/dominio/permisos';
 import { listarAreas } from '@/server/areas';
 import {
@@ -58,7 +59,9 @@ export default async function AdminUsuario({ params }: { params: Promise<{ id: s
   );
 
   // La supervisora gestiona todo menos las cuentas de administrador y de supervisora (ni la suya): ahi solo lee.
-  if (!puedeTocarCuenta(ctx.actor, u.rol)) {
+  // La cuenta del historico es del sistema: nadie la cambia ni la elimina.
+  const delSistema = esCuentaDelHistorico(u.email);
+  if (delSistema || !puedeTocarCuenta(ctx.actor, u.rol)) {
     return (
       <>
         {encabezado}
@@ -74,8 +77,10 @@ export default async function AdminUsuario({ params }: { params: Promise<{ id: s
               <Dato etiqueta="Último ingreso">{u.ultimoIngreso ? `${hace(u.ultimoIngreso)} · ${fechaHora(u.ultimoIngreso)}` : 'Todavía no ha entrado'}</Dato>
             </Datos>
           </Seccion>
-          <Aviso tipo="info" titulo="Solo lectura">
-            Las cuentas de administrador y de supervisora general las gestiona un administrador.
+          <Aviso tipo="info" titulo={delSistema ? 'Cuenta del sistema' : 'Solo lectura'}>
+            {delSistema
+              ? 'Guarda las referencias anteriores a la plataforma. No entra nadie con ella y no se puede cambiar ni eliminar.'
+              : 'Las cuentas de administrador y de supervisora general las gestiona un administrador.'}
           </Aviso>
         </div>
       </>

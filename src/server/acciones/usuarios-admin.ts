@@ -30,7 +30,7 @@ export async function editarUsuario(ctx: Contexto, entrada: unknown): Promise<{ 
   await ctx.db.transaction(async (tx) => {
     const [u] = await tx.select().from(usuario).where(eq(usuario.id, e.usuarioId)).for('update').limit(1);
     if (!u || u.eliminadoEn) throw new ErrorAccion('NO_ENCONTRADO', 'No encontramos ese usuario.');
-    exigirCuentaTocable(ctx.actor, u.rol);
+    exigirCuentaTocable(ctx.actor, u);
     // Una cuenta de agencia no tiene area interna (C3).
     const area = u.organizacionTipo === 'agencia' ? null : await resolverAreaDeCuenta(ctx, tx, e, u.area);
     if (exigeArea(u.rol, u.organizacionTipo) && !area) {

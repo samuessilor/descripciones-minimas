@@ -222,9 +222,10 @@ describe('la regla pura (dominio) y la condicion SQL dicen lo mismo', () => {
 });
 
 describe('hoja «Historial» del Excel de la agencia', () => {
-  async function historialExcel(actor: Escenario['brian']) {
+  // El recorte por agencia vale para «Lo que veo en la lista»; «Toda la base» es igual para todas las cuentas (2026-11-26).
+  async function historialExcel(actor: Escenario['brian'], alcance: 'filtrado' | 'toda' = 'filtrado') {
     await e.db.delete(limiteTasa);
-    const r = await exportarBase(e.ctx(actor, T0), { alcance: 'toda' });
+    const r = await exportarBase(e.ctx(actor, T0), { alcance });
     const libro = await abrirLibro(r.flujo);
     const hoja = libro.getWorksheet('Historial')!;
     const col = (clave: string) => COLUMNAS_HISTORIAL.findIndex((c) => c.clave === clave) + 1;

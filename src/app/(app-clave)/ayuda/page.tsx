@@ -110,11 +110,13 @@ export default async function Ayuda() {
               Cada referencia abierta con sus cuatro partes y la columna «Quién falta», por ejemplo «Esperando a Edward (Detalle)». Lo urgente va primero.
             </li>
             <li>Las cerradas, con producto, partida y fecha. «Descargar Excel» baja toda la base.</li>
+            <li>Las referencias anteriores a la plataforma no salen aquí: están en «Referencias» › «Clasificadas», o en «Todas» si marcas «Ver toda la base».</li>
           </ul>
         </Paso>
         <Paso titulo="7. Para la agencia de aduana">
           <ul>
-            <li>Solo ves las referencias que te enviaron.</li>
+            <li>En pantalla solo ves las referencias que te enviaron.</li>
+            <li>«Descargar Excel» › «Toda la base» baja todas las referencias de la plataforma, con su historial. Por seguridad te puede pedir que entres de nuevo.</li>
             <li>
               Completa el bloque «Lo llena la aduana»: <b>partida arancelaria</b> (los 10 dígitos; los puntos los pone la plataforma; si la partida tiene
               una restricción en el catálogo, se copia sola), el <b>arancel</b> (0, 5, 10 o 15 %) y el <b>IVA</b> (0 o 19 %), que se eligen de una lista, <b>restricciones</b> y <b>observaciones</b>. Las dos últimas admiten «No aplica».

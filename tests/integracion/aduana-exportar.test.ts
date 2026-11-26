@@ -356,8 +356,8 @@ describe('hoja «Historial»', () => {
     expect(new Set(filas(con.libro.getWorksheet('Historial')!).map((f) => f.getCell(1).text))).toContain('TEST-ARCH-X');
   });
 
-  it('una agencia recibe el historial LIMITADO: solo los campos de su zona de aduana hechos por su organizacion', async () => {
-    const a = await descargar(e.brian, { alcance: 'toda' });
+  it('«Lo que veo» de una agencia lleva historial LIMITADO: solo los campos de su zona de aduana hechos por su organizacion', async () => {
+    const a = await descargar(e.brian, { alcance: 'filtrado' });
     const hojaA = a.libro.getWorksheet('Historial')!;
     expect(new Set(filas(hojaA).map((f) => f.getCell(1).text))).toEqual(new Set(['00123-AB', 'TEST-CLAS-1']));
     // Lo que escribe el area (con su motivo, PA-38) no llega: ni el cambio de «Información adicional» ni su motivo.
@@ -372,7 +372,7 @@ describe('hoja «Historial»', () => {
     expect(a.libro.getWorksheet('Leyenda')!.getSheetValues().flat().join('|')).toContain('Historial limitado a la zona de aduana');
 
     // La agencia B no recibe nada de las fichas de la A; en la suya nadie de su organizacion ha escrito aun.
-    const b = await descargar(e.brianB, { alcance: 'toda' });
+    const b = await descargar(e.brianB, { alcance: 'filtrado' });
     const hojaB = b.libro.getWorksheet('Historial')!;
     expect(filas(hojaB)).toHaveLength(0);
     expect(JSON.stringify(hojaB.getSheetValues())).not.toContain('bomba de vacío');
@@ -380,8 +380,18 @@ describe('hoja «Historial»', () => {
 
   it('el acceso de 30 dias vencido saca tambien el historial de la ficha', async () => {
     const tarde = new Date(AHORA.getTime() + 31 * 86_400_000);
-    const { libro } = await descargar(e.brian, { alcance: 'toda' }, tarde);
+    const { libro } = await descargar(e.brian, { alcance: 'filtrado' }, tarde);
     expect(new Set(filas(libro.getWorksheet('Historial')!).map((f) => f.getCell(1).text))).toEqual(new Set(['00123-AB']));
+  });
+
+  it('«Toda la base» de una agencia trae el historial completo, con quien y por que, igual que el de un administrador', async () => {
+    const admin = await descargar(e.admin, { alcance: 'toda' });
+    for (const agencia of [e.brian, e.brianB]) {
+      const { libro } = await descargar(agencia, { alcance: 'toda' });
+      expect(libro.getWorksheet('Historial')!.getSheetValues()).toEqual(admin.libro.getWorksheet('Historial')!.getSheetValues());
+      expect(JSON.stringify(libro.getWorksheet('Historial')!.getSheetValues())).toContain('Así lo dice la ficha técnica');
+      expect(libro.getWorksheet('Leyenda')!.getSheetValues().flat().join('|')).not.toContain('Historial limitado');
+    }
   });
 
   it('una sola consulta agrupada para todas las referencias, no una por referencia', async () => {
@@ -438,15 +448,54 @@ describe('hoja «Historial»', () => {
 });
 
 describe('visibilidad y filtros', () => {
-  it('una agencia exporta solo lo que ve; otra agencia no recibe fichas ajenas', async () => {
-    const a = await descargar(e.brian, { alcance: 'toda' });
+  it('en «Lo que veo» una agencia exporta solo lo que ve; otra agencia no recibe fichas ajenas', async () => {
+    const a = await descargar(e.brian, { alcance: 'filtrado' });
     expect(filas(a.libro.getWorksheet('Base')!).map((f) => f.getCell(1).text).sort()).toEqual(['00123-AB', 'TEST-CLAS-1']);
-    const b = await descargar(e.brianB, { alcance: 'toda' });
+    const b = await descargar(e.brianB, { alcance: 'filtrado' });
     expect(filas(b.libro.getWorksheet('Base')!).map((f) => f.getCell(1).text)).toEqual(['TEST-B-1']);
   });
 
-  it('la agencia ve su gente por nombre y la ajena como "Otra agencia"', async () => {
-    const { libro } = await descargar(e.brianB, { alcance: 'toda' });
+  it('«Toda la base» es la misma para todas las cuentas: las agencias reciben lo mismo que un administrador', async () => {
+    const admin = await descargar(e.admin, { alcance: 'toda' });
+    for (const actor of [e.brian, e.brianB, e.edward, e.lector]) {
+      const { libro, r } = await descargar(actor, { alcance: 'toda' });
+      expect(r.filas, actor.rol).toBe(3);
+      for (const hoja of ['Base', 'Resumen de estado']) {
+        expect(libro.getWorksheet(hoja)!.getSheetValues(), `${actor.rol} ${hoja}`).toEqual(admin.libro.getWorksheet(hoja)!.getSheetValues());
+      }
+    }
+    const conArchivadas = await descargar(e.brian, { alcance: 'toda', incluirArchivadas: true });
+    expect(conArchivadas.r.filas).toBe(4);
+  });
+
+  it('pedir «toda» con filtros no cambia lo que recibe una agencia, y «filtrado» nunca le amplia la vista', async () => {
+    const toda = await descargar(e.brian, { alcance: 'toda', filtros: { estado: 'verdes' } });
+    expect(toda.r.filas).toBe(3);
+    for (const filtros of [{ q: 'Solo de la agencia B' }, { estado: 'todas' as const }, { estado: 'archivadas' as const }, { conHistorico: true }]) {
+      const r = await descargar(e.brian, { alcance: 'filtrado', filtros, incluirArchivadas: true });
+      const codigos = filas(r.libro.getWorksheet('Base')!).map((f) => f.getCell(1).text);
+      expect(codigos, JSON.stringify(filtros)).not.toContain('TEST-B-1');
+      expect(codigos, JSON.stringify(filtros)).not.toContain('TEST-ARCH-X');
+    }
+  });
+
+  it('«Toda la base» pedida desde Archivadas no dice que las incluye si no van', async () => {
+    const { libro, r } = await descargar(e.brian, { alcance: 'toda', filtros: { estado: 'archivadas' } });
+    expect(r.filas).toBe(3);
+    expect(libro.getWorksheet('Leyenda')!.getSheetValues().flat().join('|')).toContain('No incluidas');
+    const [ultima] = (await e.db.select().from(auditoria).where(and(eq(auditoria.accion, 'exportar'), eq(auditoria.usuarioId, e.brian.usuarioId)))).slice(-1);
+    expect(ultima!.detalle).toMatchObject({ alcance: 'toda', incluirArchivadas: false });
+  });
+
+  it('la Leyenda dice cuando «Lo que veo» iba con «Ver toda la base» (solo si la cuenta puede usarla)', async () => {
+    const leyenda = async (actor: Escenario['admin']) =>
+      (await descargar(actor, { alcance: 'filtrado', filtros: { conHistorico: true } })).libro.getWorksheet('Leyenda')!.getSheetValues().flat().join('|');
+    expect(await leyenda(e.admin)).toContain('Con el histórico');
+    expect(await leyenda(e.brian)).not.toContain('Con el histórico');
+  });
+
+  it('en «Lo que veo» la agencia ve su gente por nombre y la ajena como "Otra agencia"', async () => {
+    const { libro } = await descargar(e.brianB, { alcance: 'filtrado' });
     const fila = filaDe(libro.getWorksheet('Base')!, 'TEST-B-1')!;
     expect(fila.getCell(col('creada_por')).text).toBe('Edward'); // interno: con nombre
     expect(fila.getCell(col('pendiente_con')).text).toBe('Brenda');
@@ -454,7 +503,7 @@ describe('visibilidad y filtros', () => {
 
   it('el acceso de 30 dias vencido saca la ficha del Excel de la agencia', async () => {
     const tarde = new Date(AHORA.getTime() + 31 * 86_400_000);
-    const { libro } = await descargar(e.brian, { alcance: 'toda' }, tarde);
+    const { libro } = await descargar(e.brian, { alcance: 'filtrado' }, tarde);
     expect(filas(libro.getWorksheet('Base')!).map((f) => f.getCell(1).text)).toEqual(['00123-AB']);
   });
 
@@ -489,7 +538,7 @@ describe('visibilidad y filtros', () => {
 
   it('cuenta lo que saldria con y sin filtros', async () => {
     expect(await contarExportable(e.ctx(e.admin, AHORA), { estado: 'verdes' })).toEqual({ filtrado: 1, toda: 3 });
-    expect(await contarExportable(e.ctx(e.brianB, AHORA), undefined)).toEqual({ filtrado: 1, toda: 1 });
+    expect(await contarExportable(e.ctx(e.brianB, AHORA), undefined)).toEqual({ filtrado: 1, toda: 3 });
   });
 
   it('pendientes de una persona y sin responsable', async () => {

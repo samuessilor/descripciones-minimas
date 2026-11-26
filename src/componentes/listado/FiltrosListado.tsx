@@ -43,10 +43,11 @@ export function FiltrosListado({
     agencia: filtros.agencia ?? '',
     mias: filtros.mias,
     sinResponsable: filtros.sinResponsable,
+    conHistorico: filtros.conHistorico,
   });
   if (clave !== claveVista) {
     setClaveVista(clave);
-    setV({ q: filtros.q, partida: filtros.partida, tipo: filtros.tipo ?? '', orden: filtros.orden, agencia: filtros.agencia ?? '', mias: filtros.mias, sinResponsable: filtros.sinResponsable });
+    setV({ q: filtros.q, partida: filtros.partida, tipo: filtros.tipo ?? '', orden: filtros.orden, agencia: filtros.agencia ?? '', mias: filtros.mias, sinResponsable: filtros.sinResponsable, conHistorico: filtros.conHistorico });
   }
 
   useEffect(
@@ -69,6 +70,7 @@ export function FiltrosListado({
         tipo: (TIPOS_PRODUCTO as readonly string[]).includes(siguiente.tipo) ? (siguiente.tipo as Filtros['tipo']) : null,
         mias: siguiente.mias,
         sinResponsable: siguiente.sinResponsable,
+        conHistorico: siguiente.conHistorico,
         agencia: siguiente.agencia || null,
         orden: (ORDENES as readonly string[]).includes(siguiente.orden) ? (siguiente.orden as Filtros['orden']) : 'recientes',
         pagina: 1,
@@ -183,6 +185,7 @@ export function FiltrosListado({
         </div>
         <Casilla name="mias" value="1" checked={v.mias} onChange={(e) => aplicar({ mias: e.target.checked })} etiqueta="Solo mis pendientes" />
         {esInterno ? <Casilla name="sinResponsable" value="1" checked={v.sinResponsable} onChange={(e) => aplicar({ sinResponsable: e.target.checked })} etiqueta="Sin responsable" /> : null}
+        {esInterno ? <Casilla name="historico" value="1" checked={v.conHistorico} onChange={(e) => aplicar({ conHistorico: e.target.checked })} etiqueta="Ver toda la base (incluye el histórico)" /> : null}
         <div className="ml-auto flex items-center gap-3">
           {pendiente ? (
             <span role="status" className="text-sm text-tinta-suave">

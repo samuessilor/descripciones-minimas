@@ -8,7 +8,7 @@ import { ItemMenu, MenuDesplegable, SeparadorMenu } from '@/componentes/ui/menu-
 import { useAvisos } from '@/componentes/ui/toast';
 
 /** Filtros de la lista que entiende `/api/exportar` (el listado los usa con estos mismos nombres). */
-const FILTROS = ['estado', 'tipo', 'q', 'mias', 'agencia', 'sinResponsable', 'partida'] as const;
+const FILTROS = ['estado', 'tipo', 'q', 'mias', 'agencia', 'sinResponsable', 'partida', 'historico'] as const;
 
 interface Conteo {
   filtrado: number;
@@ -19,8 +19,9 @@ const filas = (n: number) => `${n.toLocaleString('es-CO')} ${n === 1 ? 'fila' : 
 
 /**
  * «Descargar Excel ▾» del listado (SPEC 15.1): «Lo que veo en la lista (N filas)» aplica los filtros activos de la
- * direccion; «Toda la base (N filas)» los ignora. Ambas respetan lo que el rol puede ver. La descarga se hace con
- * `fetch` para poder explicar un fallo (limite de uso, sesion antigua) en vez de dejar la pagina en un JSON.
+ * direccion y lo que el rol puede ver; «Toda la base (N filas)» ignora los filtros y es la misma para todas las cuentas.
+ * La descarga se hace con `fetch` para poder explicar un fallo (limite de uso, sesion antigua) en vez de dejar la pagina
+ * en un JSON.
  */
 export function DescargarExcel() {
   const parametros = useSearchParams();
@@ -75,7 +76,7 @@ export function DescargarExcel() {
           tipo: 'error',
           titulo: 'No pudimos descargar el Excel',
           descripcion: j?.mensaje ?? 'Algo salió mal de nuestro lado. Intenta de nuevo; si sigue, avisa al administrador.',
-          ...(j?.detalle?.reautenticar ? { accion: { etiqueta: 'Entrar de nuevo', href: `/entrar?siguiente=${encodeURIComponent(ruta)}` } } : {}),
+          ...(j?.detalle?.reautenticar ? { accion: { etiqueta: 'Entrar de nuevo', href: `/entrar?reautenticar=1&siguiente=${encodeURIComponent(ruta)}` } } : {}),
         });
         return;
       }

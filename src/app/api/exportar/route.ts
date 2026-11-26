@@ -3,7 +3,7 @@
  *
  * Parametros: `alcance=filtrado|toda`, `archivadas=1`, y los filtros de la lista: `estado=todas|amarillas|verdes|archivadas`,
  * `tipo=INSUMO|REPUESTO|EQUIPO|ACCESORIO|MONTURA`, `q=texto`, `mias=1`, `agencia=<id de organizacion>`, `sinResponsable=1`,
- * `partida=<prefijo, con o sin puntos>` (los mismos nombres que usa el listado).
+ * `partida=<prefijo, con o sin puntos>`, `historico=1` (los mismos nombres que usa el listado).
  * Con `resumen=1` no descarga: responde `{filtrado, toda}` con el numero de filas de cada alcance.
  */
 import { prefijoPartida } from '@/dominio/busqueda';
@@ -34,6 +34,7 @@ function filtrosDe(p: URLSearchParams): FiltrosExportacion {
   if (p.get('sinResponsable') === '1') f.sinResponsable = true;
   const partida = p.get('partida')?.trim();
   if (partida && prefijoPartida(partida)) f.partida = partida.slice(0, 13);
+  if (p.get('historico') === '1') f.conHistorico = true;
   return f;
 }
 
