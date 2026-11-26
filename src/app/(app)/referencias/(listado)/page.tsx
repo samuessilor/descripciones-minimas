@@ -205,6 +205,7 @@ export default async function Referencias({ searchParams }: { searchParams: Prom
         meta={
           <span aria-live="polite">
             {r.total === 0 ? 'Sin resultados' : `Mostrando ${NUMERO.format(r.desde)}–${NUMERO.format(r.hasta)} de ${NUMERO.format(r.total)}`}
+            {r.historico > 0 ? ` · ${NUMERO.format(r.historico)} del histórico` : ''}
           </span>
         }
         acciones={

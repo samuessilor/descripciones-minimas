@@ -18,6 +18,7 @@ import { colorFicha, type ColorFicha, type EstadoFicha } from '@/dominio/estado'
 import type { TipoOrganizacion } from '@/dominio/permisos';
 import { condicionPartida, condicionTexto } from '../acciones/buscar';
 import type { Actor } from './actor';
+import { sinHistorico } from './historico';
 import { condicionVisible, nombreDeAutor } from './referencias';
 import { areaQueResponde, areasConCuenta, condicionSinResponsable } from './responsable-area';
 
@@ -136,6 +137,8 @@ export interface ResultadoListado {
   desde: number;
   hasta: number;
   contadores: { amarillas: number; verdes: number };
+  /** Cuantas del total son del historico importado (solo en «Clasificadas» sin busqueda; el contador de la pestaña no las suma). */
+  historico: number;
   /** Agencias entre las que se puede filtrar (solo roles internos). */
   agencias: Array<{ id: string; nombre: string }>;
 }
@@ -164,6 +167,11 @@ function condicionesBase(actor: Actor, f: FiltrosListado, ahora: Date): SQL[] {
   return c;
 }
 
+/** La persona esta buscando algo concreto (texto o partida), no recorriendo la lista. */
+export function hayBusqueda(f: { q?: string; partida?: string }): boolean {
+  return condicionTexto(f.q ?? '') !== null || condicionPartida(prefijoPartida(f.partida ?? '')) !== null;
+}
+
 function ordenSql(orden: OrdenListado): SQL[] {
   switch (orden) {
     case 'codigo':
@@ -188,9 +196,12 @@ export async function listarPagina(ej: Ejecutor, actor: Actor, f: FiltrosListado
   const condEstado: SQL[] = [archivadas ? sql`${referencia.archivadaEn} is not null` : sql`${referencia.archivadaEn} is null`];
   if (!archivadas && f.estado === 'amarillas') condEstado.push(sql`${referencia.estado} <> 'CLASIFICADA'`);
   if (!archivadas && f.estado === 'verdes') condEstado.push(sql`${referencia.estado} = 'CLASIFICADA'`);
+  // El historico importado solo sale en «Clasificadas», al buscar y en archivadas; nunca suma en los contadores sin busqueda.
+  const buscando = hayBusqueda(f);
+  if (!archivadas && !buscando && f.estado !== 'verdes') condEstado.push(sinHistorico());
 
   const donde = and(...base, ...condEstado) as SQL;
-  const dondeContadores = and(...base, sql`${referencia.archivadaEn} is null`) as SQL;
+  const dondeContadores = and(...base, sql`${referencia.archivadaEn} is null`, ...(buscando ? [] : [sinHistorico()])) as SQL;
 
   const [[total], [cont]] = await Promise.all([
     ej.select({ n: sql<number>`count(*)::int` }).from(referencia).where(donde),
@@ -311,6 +322,7 @@ export async function listarPagina(ej: Ejecutor, actor: Actor, f: FiltrosListado
     desde: n === 0 ? 0 : (pagina - 1) * POR_PAGINA + 1,
     hasta: (pagina - 1) * POR_PAGINA + vista.length,
     contadores: { amarillas: cont?.amarillas ?? 0, verdes: cont?.verdes ?? 0 },
+    historico: f.estado === 'verdes' && !buscando ? Math.max(0, n - (cont?.verdes ?? 0)) : 0,
     agencias,
   };
 }

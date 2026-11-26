@@ -38,6 +38,7 @@ import { ErrorAccion } from '../acciones/resultado';
 import { cargarPerfiles, configAvisos, type Perfil } from '../colaboracion/comun';
 import type { Actor } from './actor';
 import { condicionHistorialVisible } from './historial-visible';
+import { sinHistorico } from './historico';
 import {
   NOMBRE_OTRA_AGENCIA,
   cargarReferenciaVisible,
@@ -382,7 +383,7 @@ export async function recientesDe(ej: Ejecutor, actor: Actor, ahora: Date, limit
       actualizadaEn: referencia.actualizadaEn,
     })
     .from(referencia)
-    .where(and(isNull(referencia.archivadaEn), condicionVisible(actor, ahora)))
+    .where(and(isNull(referencia.archivadaEn), sinHistorico(), condicionVisible(actor, ahora)))
     .orderBy(desc(referencia.actualizadaEn), desc(referencia.id))
     .limit(limite);
   return filas.map((f) => {
@@ -425,7 +426,7 @@ export async function resumenInicioDe(ej: Ejecutor, actor: Actor, ahora: Date, p
   const [listas] = await ej
     .select({ n: sql<number>`count(*)::int` })
     .from(referencia)
-    .where(and(eq(referencia.estado, 'CLASIFICADA'), isNull(referencia.archivadaEn), condicionVisible(actor, ahora)));
+    .where(and(eq(referencia.estado, 'CLASIFICADA'), isNull(referencia.archivadaEn), sinHistorico(), condicionVisible(actor, ahora)));
   let sinResponsable: number | null = null;
   if (veTodas) {
     const [s] = await ej

@@ -18,6 +18,7 @@ import { nombreDeArea } from '@/dominio/areas';
 import type { EstadoFicha } from '@/dominio/estado';
 import type { Rol, TipoOrganizacion } from '@/dominio/permisos';
 import type { Actor } from './actor';
+import { sinHistorico } from './historico';
 import { condicionVisible, nombreDeAutor } from './referencias';
 import { areaQueResponde, areasConCuenta } from './responsable-area';
 
@@ -201,7 +202,7 @@ export async function tableroDe(ej: Ejecutor, actor: Actor, ahora: Date): Promis
       cerradas: sql<number>`(count(*) filter (where ${referencia.estado} = 'CLASIFICADA'))::int`,
     })
     .from(referencia)
-    .where(and(visible, sinArchivar));
+    .where(and(visible, sinArchivar, sinHistorico()));
 
   // Solo las columnas que usa `construir`: `texto_busqueda` (todo el texto de la ficha repetido) no viaja (CPU y datos de Neon).
   const abiertasFilas = await ej
@@ -236,7 +237,7 @@ export async function tableroDe(ej: Ejecutor, actor: Actor, ahora: Date): Promis
       datos: referencia.datos,
     })
     .from(referencia)
-    .where(and(visible, sinArchivar, eq(referencia.estado, 'CLASIFICADA')))
+    .where(and(visible, sinArchivar, sinHistorico(), eq(referencia.estado, 'CLASIFICADA')))
     .orderBy(desc(referencia.clasificadaEn))
     .limit(LIMITE_CERRADAS);
 

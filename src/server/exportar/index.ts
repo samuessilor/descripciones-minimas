@@ -17,6 +17,8 @@ import { puede } from '@/dominio/permisos';
 import { auditar } from '../auditoria';
 import { limitarTasa, REGLAS_TASA } from '../limite-tasa';
 import { ahoraDe, type Actor, type Contexto } from '../politicas/actor';
+import { sinHistorico } from '../politicas/historico';
+import { hayBusqueda } from '../politicas/listado';
 import { condicionVisible } from '../politicas/referencias';
 import { condicionSinResponsable } from '../politicas/responsable-area';
 import { prefijoPartida } from '@/dominio/busqueda';
@@ -99,6 +101,10 @@ function condiciones(actor: Actor, ahora: Date, e: EntradaExportar): SQL | undef
 
   if (soloArchivadas) partes.push(isNotNull(referencia.archivadaEn));
   else if (!e.incluirArchivadas) partes.push(isNull(referencia.archivadaEn));
+
+  // «Lo que veo en la lista» sigue a la lista: el historico importado solo si esta en «Clasificadas», archivadas o buscando.
+  // «Toda la base» lo trae siempre.
+  if (e.alcance === 'filtrado' && f.estado !== 'verdes' && !soloArchivadas && !hayBusqueda(f)) partes.push(sinHistorico());
 
   if (f.estado === 'amarillas') partes.push(sql`${referencia.estado} <> 'CLASIFICADA'`);
   if (f.estado === 'verdes') partes.push(eq(referencia.estado, 'CLASIFICADA'));
