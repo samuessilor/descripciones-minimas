@@ -191,6 +191,14 @@ export function plural(n: number, singular: string, pluralTexto: string): string
   return `${n} ${n === 1 ? singular : pluralTexto}`;
 }
 
+/** Linea del Resumen por cada quien: cuantas referencias asignadas tiene sin resolver y hace cuanto es la mas antigua. */
+export function textoPorResolver(pendientes: number, diasDeLaMasAntigua: number): string {
+  const tiene = `Tiene ${plural(pendientes, 'referencia', 'referencias')}`;
+  const hace = diasDeLaMasAntigua > 0 ? `hace ${textoDias(diasDeLaMasAntigua)}` : 'hace menos de 1 día';
+  if (pendientes === 1) return `${tiene}, asignada ${hace}`;
+  return diasDeLaMasAntigua > 0 ? `${tiene}. La más antigua se le asignó ${hace}` : `${tiene}, asignadas ${hace}`;
+}
+
 // ---- Enlaces ------------------------------------------------------------------------------------------
 
 /** Enlace directo a una ficha. Solo lleva el UUID (opaco): ningun dato de la mercancia (D-23). */
@@ -210,4 +218,10 @@ export function tituloSinMarca(titulo: string): string {
 
 export function nombreSinMarca(nombre: string): string {
   return nombre.replace(/\[.*?\]/g, '').replace(/\s+/g, ' ').trim() || nombre;
+}
+
+/** La organizacion solo se muestra si aporta algo: una agencia suele tener la cuenta con el mismo nombre. */
+export function organizacionAparte(nombre: string, organizacion: string): string | null {
+  const igual = (t: string) => nombreSinMarca(t).trim().toLocaleLowerCase('es');
+  return igual(nombre) === igual(organizacion) ? null : organizacion;
 }

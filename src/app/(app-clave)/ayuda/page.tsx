@@ -105,7 +105,7 @@ export default async function Ayuda() {
         <Paso titulo="6. Resumen (vista general)">
           <ul>
             <li>Las cifras: clasificadas, abiertas, sin responsable y detenidas (5 o más días sin moverse).</li>
-            <li>Qué espera cada persona y desde cuándo.</li>
+            <li>«Asignadas y sin resolver»: quién tiene referencias a su cargo sin resolver, cuántas son y hace cuánto se le asignó la más antigua.</li>
             <li>
               Cada referencia abierta con sus cuatro partes y la columna «Quién falta», por ejemplo «Esperando a Edward (Detalle)». Lo urgente va primero.
             </li>

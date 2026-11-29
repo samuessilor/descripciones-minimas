@@ -6,6 +6,7 @@ import {
   esAsignacionActiva,
   inicioDiaBogota,
   nombreSinMarca,
+  organizacionAparte,
   partesDeAsignacion,
   pedidoCompatible,
   pedidoPorDefecto,
@@ -14,6 +15,7 @@ import {
   puedeRecibirAsignacion,
   puedeTransicionarAsignacion,
   textoDias,
+  textoPorResolver,
   tiempoRelativo,
   transicionarAsignacion,
   type EstadoAsignacion,
@@ -180,5 +182,25 @@ describe('partesDeAsignacion: asignaciones de Detalle tras mover pais, fabricant
     expect(partesDeAsignacion('producto', 'aduana', entre)).toEqual(['aduana']);
     // Sin fecha (no deberia pasar) se lee tal cual.
     expect(partesDeAsignacion('producto', 'solicitante')).toEqual(['producto']);
+  });
+});
+
+describe('Resumen: lo asignado que sigue sin resolver', () => {
+  it('dice quien tiene cuantas referencias y hace cuanto se le asigno la mas antigua', () => {
+    expect(textoPorResolver(1, 2)).toBe('Tiene 1 referencia, asignada hace 2 días');
+    expect(textoPorResolver(5, 1)).toBe('Tiene 5 referencias. La más antigua se le asignó hace 1 día');
+    expect(textoPorResolver(5, 2)).toBe('Tiene 5 referencias. La más antigua se le asignó hace 2 días');
+  });
+
+  // Los dias son bloques de 24 horas: con 0 no se puede afirmar «hoy» (pudo ser anoche).
+  it('con menos de un dia no dice «hoy»', () => {
+    expect(textoPorResolver(1, 0)).toBe('Tiene 1 referencia, asignada hace menos de 1 día');
+    expect(textoPorResolver(5, 0)).toBe('Tiene 5 referencias, asignadas hace menos de 1 día');
+  });
+
+  it('no repite la organizacion cuando se llama igual que la cuenta', () => {
+    expect(organizacionAparte('globalco', 'globalco')).toBeNull();
+    expect(organizacionAparte('GlobalCo ', 'globalco')).toBeNull();
+    expect(organizacionAparte('Edward', 'Mantenimiento')).toBe('Mantenimiento');
   });
 });

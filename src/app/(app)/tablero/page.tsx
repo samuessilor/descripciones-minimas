@@ -11,7 +11,7 @@ import { SinPermiso } from '@/componentes/ui/pantallas';
 import { Tarjeta } from '@/componentes/ui/tarjeta';
 import { nombreDeArea } from '@/dominio/areas';
 import { ETIQUETA_TIPO } from '@/dominio/campos';
-import { ETIQUETA_PARTE, plural, textoDias, type ParteFicha } from '@/dominio/colaboracion';
+import { ETIQUETA_PARTE, organizacionAparte, plural, textoDias, textoPorResolver, type ParteFicha } from '@/dominio/colaboracion';
 import { cn } from '@/lib/utils';
 import { DIAS_DETENIDA, PARTES, tableroDe, type FilaTablero } from '@/server/politicas/tablero';
 import { exigirContexto } from '@/server/sesion';
@@ -70,22 +70,24 @@ export default async function Tablero() {
       {t.porPersona.length > 0 ? (
         <section aria-labelledby="h-personas" className="mt-8">
           <h2 id="h-personas" className="mb-3 text-lg font-bold text-tinta">
-            Qué espera cada persona
+            Asignadas y sin resolver
           </h2>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {t.porPersona.map((p) => (
-              <li key={p.usuarioId} className="flex items-center gap-3 rounded-xl border border-borde-suave bg-superficie px-4 py-3 shadow-suave">
-                <Avatar nombre={p.nombre} tamano="md" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-tinta">{nombreVisible(p.nombre)}</p>
-                  <p className="truncate text-xs text-tinta-suave">{p.organizacion}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-lg font-extrabold tabular-nums text-tinta">{p.pendientes}</p>
-                  <p className="text-xs text-tinta-suave">{p.masAntiguaDias > 0 ? `desde hace ${textoDias(p.masAntiguaDias)}` : 'desde hoy'}</p>
-                </div>
-              </li>
-            ))}
+            {t.porPersona.map((p) => {
+              const organizacion = organizacionAparte(p.nombre, p.organizacion);
+              return (
+                <li key={p.usuarioId} className="flex items-center gap-3 rounded-xl border border-borde-suave bg-superficie px-4 py-3 shadow-suave">
+                  <Avatar nombre={p.nombre} tamano="md" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-tinta">
+                      {nombreVisible(p.nombre)}
+                      {organizacion ? <span className="font-normal text-tinta-suave"> · {organizacion}</span> : null}
+                    </p>
+                    <p className="text-sm tabular-nums text-tinta-suave">{textoPorResolver(p.pendientes, p.masAntiguaDias)}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}
