@@ -8,6 +8,8 @@
  * Dominio PURO: no importa de `db`, `server` ni Next.
  */
 
+import { CLAVE_PREGUNTAS, ESTADOS_PREGUNTAS } from './preguntas';
+
 export const TIPOS_PRODUCTO = ['INSUMO', 'REPUESTO', 'EQUIPO', 'ACCESORIO', 'MONTURA'] as const;
 export type TipoProducto = (typeof TIPOS_PRODUCTO)[number];
 
@@ -281,6 +283,14 @@ export const CAMPOS: readonly CampoDef[] = [
     clave: 'informacion_adicional', etiqueta: 'Información adicional', seccion: 'especificaciones', grupo: 'C', fila: 22,
     confianza: 'F', tipoDato: 'texto_largo', reglas: TODOS_P, maximo: 2000,
     ayuda: 'Información relevante que el área quiera añadir.',
+  }),
+  // Reunion con el area (2026-12-03): las preguntas que otra area debe contestar. NO es un dato del producto sino el estado de ese
+  // pedido (Pendientes -> Resueltas -> Aprobadas, ver `preguntas.ts`); lo cambian los botones del final de la seccion, no un cuadro de
+  // texto. Opcional: solo tiñe el semáforo cuando hay preguntas sin aprobar.
+  def({
+    clave: CLAVE_PREGUNTAS, etiqueta: 'Preguntas de Especificaciones', seccion: 'especificaciones', grupo: 'C', fila: 39, confianza: 'F',
+    tipoDato: 'lista', opciones: ESTADOS_PREGUNTAS, reglas: TODOS_P, maximo: 20,
+    ayuda: 'Pendientes: se dejaron preguntas para otra área. Resueltas: ya las contestó. Aprobadas: la supervisora las revisó.',
   }),
   def({
     clave: 'restricciones', etiqueta: 'Restricciones', seccion: 'especificaciones', grupo: 'A', fila: 25, confianza: 'F',

@@ -18,6 +18,7 @@ import type { Tx } from '@/db/tipos';
 import { COLUMNA_PROMOVIDA, getCampo } from '@/dominio/campos';
 import { construirTextoBusqueda } from '@/dominio/busqueda';
 import { solicitudSinRespuesta } from '@/dominio/completitud';
+import { CLAVE_PREGUNTAS, validarCambioDePreguntas } from '@/dominio/preguntas';
 import { nombreSinMarca } from '@/dominio/colaboracion';
 import { motivoVisible, normalizarCodigo } from '@/dominio/normalizacion';
 import { autorVisible, esGestor, type TipoOrganizacion } from '@/dominio/permisos';
@@ -100,7 +101,15 @@ export async function aplicarEscritura(
 
   // Un motivo sin texto visible (espacios, U+200B, marcas de formato) no cuenta como motivo.
   const motivo = motivoVisible(p.motivo);
-  const hayValorAjeno = !!vigente && vigente.a !== actor.usuarioId && !estaVacio(valorVigente);
+  // Las preguntas de Especificaciones son un ESTADO que pasa de mano en mano (quien las deja, quien las contesta, quien las aprueba):
+  // se rigen por sus propias reglas de quien-puede-que, no por «nadie pisa lo que otra persona puso». Valen para todo camino
+  // de escritura (guardar, restaurar, resolver un choque).
+  const esEstadoDePreguntas = p.campo === CLAVE_PREGUNTAS;
+  if (esEstadoDePreguntas && p.tipoEvento !== 'sistema') {
+    const rechazo = validarCambioDePreguntas(valorVigente, nuevo, actor.rol);
+    if (rechazo) throw new ErrorAccion(rechazo.codigo, rechazo.mensaje);
+  }
+  const hayValorAjeno = !esEstadoDePreguntas && !!vigente && vigente.a !== actor.usuarioId && !estaVacio(valorVigente);
 
   if (p.tipoEvento !== 'sistema' && hayValorAjeno) {
     // Nadie vacia un valor ajeno; solo un admin o la supervisora, y con motivo (9.3). Excepcion: desmarcar un «No aplica» ajeno

@@ -76,6 +76,11 @@ export default async function Ayuda() {
               Sale como columna en el Resumen, en Referencias y en el Excel.
             </li>
             <li>«Información adicional» es opcional: lo que el área quiera añadir.</li>
+            <li>
+              Si dejas <b>preguntas para otra área</b> (por ejemplo, las que mandó la aduana), en Especificaciones pulsa <b>«Dejar preguntas pendientes»</b>: la sección queda
+              en amarillo aunque todo lo demás esté lleno. Quien las contesta pulsa <b>«Preguntas resueltas»</b> (sigue amarilla), y la supervisora general o el
+              administrador las revisan y pulsan <b>«Aprobar»</b>: recién ahí queda en verde. «Quitar la marca» corrige un error y «Faltan respuestas» las devuelve a pendientes.
+            </li>
             <li>Nadie puede borrar lo que escribió otra persona: cada campo guarda su historial y se puede restaurar un valor anterior con su motivo.</li>
             <li>La foto es opcional.</li>
           </ul>

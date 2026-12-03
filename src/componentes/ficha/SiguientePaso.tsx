@@ -15,6 +15,8 @@ export interface PropsSiguientePaso {
   cerrada: boolean;
   estado: string;
   faltanArea: number;
+  /** Estado de las preguntas de Especificaciones (`preguntas_estado`), si hay. */
+  preguntas?: 'Pendientes' | 'Resueltas' | 'Aprobadas' | null;
   /** Claves que faltan de la parte de la aduana (`comp.aduana.faltantes`). */
   faltantesAduana: readonly string[];
   /** Hay campos escribiendose o guardandose ahora mismo. */
@@ -83,6 +85,18 @@ export function SiguientePaso(p: PropsSiguientePaso) {
       titulo = 'La parte de la aduana está completa';
       texto = 'Si ya terminaste, marca la clasificación como finalizada en la zona de la aduana.';
     }
+  } else if (p.faltanArea === 1 && (p.preguntas === 'Pendientes' || p.preguntas === 'Resueltas')) {
+    // Lo unico que falta son las preguntas de Especificaciones: no es «un campo», es una respuesta o una aprobacion.
+    titulo = p.preguntas === 'Pendientes' ? 'Hay preguntas pendientes en Especificaciones' : 'Las preguntas ya se contestaron: falta aprobarlas';
+    texto =
+      p.preguntas === 'Pendientes'
+        ? 'Quien las contesta las escribe en Especificaciones y pulsa «Preguntas resueltas». La referencia sigue en amarillo mientras tanto.'
+        : 'La supervisora general las revisa y las aprueba en Especificaciones. La referencia sigue en amarillo mientras tanto.';
+    accion = (
+      <Boton tamano="lg" onClick={p.irAlPrimeroQueFalta}>
+        Ir a las preguntas <ArrowRight aria-hidden className="size-4" />
+      </Boton>
+    );
   } else if (p.faltanArea > 0) {
     titulo = `Te ${p.faltanArea === 1 ? 'falta 1 campo' : `faltan ${p.faltanArea} campos`}`;
     // Solo se afirma que quedo guardado si de verdad no hay nada pendiente (el error se avisa abajo).

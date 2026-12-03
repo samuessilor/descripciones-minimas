@@ -23,6 +23,7 @@ import { SeccionFicha } from '@/componentes/ui/tarjeta';
 import type { ResponsablesPorParte } from '@/server/politicas/tablero';
 import { AvisoDesignarAduana } from './AvisoDesignarAduana';
 import { PendienteDeSeccion } from './PendienteDeSeccion';
+import { PreguntasEspecificaciones } from './PreguntasEspecificaciones';
 import {
   CAMPOS,
   ETIQUETA_SECCION,
@@ -36,6 +37,7 @@ import {
 } from '@/dominio/campos';
 import type { Pais } from '@/dominio/paises';
 import { puede, puedeEscribirCampo, type ActorLike } from '@/dominio/permisos';
+import { CLAVE_PREGUNTAS, estadoPreguntas } from '@/dominio/preguntas';
 import { estaVacio } from '@/dominio/valores';
 import { esArea } from '@/dominio/areas';
 import { cn } from '@/lib/utils';
@@ -281,7 +283,7 @@ export function FichaFormulario({
       Object.fromEntries(
         SECCIONES.map((s) => [
           s,
-          CAMPOS.filter((c) => c.seccion === s && !c.subbloque && aplicaEnFicha(c, tipo, valores) && !NO_ES_CAMPO.has(c.tipoDato)),
+          CAMPOS.filter((c) => c.seccion === s && !c.subbloque && c.clave !== CLAVE_PREGUNTAS && aplicaEnFicha(c, tipo, valores) && !NO_ES_CAMPO.has(c.tipoDato)),
         ]),
       ) as Record<Seccion, CampoDef[]>,
     [tipo, valores],
@@ -328,6 +330,8 @@ export function FichaFormulario({
   }
 
   const comp = ficha.completitud;
+  const defPreguntas = CAMPOS.find((c) => c.clave === CLAVE_PREGUNTAS)!;
+  const puedeEditarPreguntas = permiso(defPreguntas).puede;
 
   function irAlPrimeroQueFalta() {
     for (const s of SECCIONES) {
@@ -355,6 +359,7 @@ export function FichaFormulario({
         cerrada={cerrada}
         estado={ficha.estado}
         faltanArea={comp.area.faltan}
+        preguntas={estadoPreguntas(valores[CLAVE_PREGUNTAS])}
         faltantesAduana={comp.aduana.faltantes}
         hayPendientes={hayPendientes}
         hayError={conError.length > 0}
@@ -614,8 +619,8 @@ export function FichaFormulario({
         {SECCIONES.map((s, i) => {
           const r = comp.secciones[s];
           const total = r.total;
-          const estadoTexto =
-            r.estado === 'verde' ? 'Completa' : r.texto.startsWith('La aduana') ? r.texto : r.faltan === 1 ? 'Falta 1' : `Faltan ${r.faltan}`;
+          // `r.texto` ya dice «Falta 1» / «Faltan N», «Preguntas pendientes» o «La aduana pidió más información».
+          const estadoTexto = r.estado === 'verde' ? 'Completa' : r.texto;
           return (
             <SeccionFicha
               key={s}
@@ -687,6 +692,16 @@ export function FichaFormulario({
                   );
                 })}
               </div>
+              {s === 'especificaciones' ? (
+                <PreguntasEspecificaciones
+                  referenciaId={ficha.id}
+                  valor={valores[CLAVE_PREGUNTAS]}
+                  version={ficha.campos[CLAVE_PREGUNTAS]?.version ?? 0}
+                  puedeEditar={puedeEditarPreguntas}
+                  puedeAprobar={puede(actor, 'supervisar')}
+                  alGuardar={alGuardar}
+                />
+              ) : null}
               {camposOcultos(tipo).length > 0 && s === 'detalle' ? (
                 <p className="mt-6 flex items-start gap-1.5 text-sm text-tinta-suave">
                   <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />

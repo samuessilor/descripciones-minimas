@@ -22,7 +22,7 @@ import {
 
 describe('catalogo de campos contra la matriz del SPEC 7 con los cambios de la reunion (R-06)', () => {
   it('tiene exactamente las filas de la matriz', () => {
-    expect(matriz.filas).toHaveLength(33);
+    expect(matriz.filas).toHaveLength(34);
     expect(CAMPOS.map((c) => c.clave).sort()).toEqual(matriz.filas.map((f) => f.clave).sort());
   });
 
@@ -201,6 +201,16 @@ describe('catalogo de campos contra la matriz del SPEC 7 con los cambios de la r
     for (const tipo of TIPOS_PRODUCTO) {
       expect(obligatoriedadPara(k, tipo), tipo).toBe('P');
       expect(camposObligatoriosCliente(tipo, 'producto', {}).map((x) => x.clave), tipo).not.toContain('numero_importacion');
+    }
+  });
+
+  it('preguntas de Especificaciones (reunion 2026-12-03): estado de tres valores, opcional, del area, fuera de lo obligatorio', () => {
+    const k = getCampo('preguntas_estado')!;
+    expect(k).toMatchObject({ etiqueta: 'Preguntas de Especificaciones', seccion: 'especificaciones', grupo: 'C', fila: 39, tipoDato: 'lista', escribible: true });
+    expect(k.opciones).toEqual(['Pendientes', 'Resueltas', 'Aprobadas']);
+    for (const tipo of TIPOS_PRODUCTO) {
+      expect(obligatoriedadPara(k, tipo), tipo).toBe('P');
+      expect(camposObligatoriosCliente(tipo, 'especificaciones', {}).map((x) => x.clave), tipo).not.toContain('preguntas_estado');
     }
   });
 

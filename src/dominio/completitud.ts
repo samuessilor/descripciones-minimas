@@ -6,12 +6,14 @@
  * empaque solo se pide con bidon o paquete). Los `O` del grupo aduana (partida, RIM, descripciones minimas adicionales,
  * restricciones, observaciones y clasificacion finalizada) no entran: se cuentan en "De la aduana", igual que la respuesta del area a
  * una solicitud de la aduana mientras este pendiente. Mientras `clasificacion_finalizada` sea `NO`, Especificaciones se
- * muestra amarilla ("La aduana pidió más información").
+ * muestra amarilla ("La aduana pidió más información"). Lo mismo con unas preguntas de Especificaciones sin aprobar
+ * (`preguntas_estado` Pendientes o Resueltas): amarilla, y cuenta como un pendiente mas del area.
  *
  * Todo sale de los valores vigentes: borrar un valor, desmarcar «No aplica» o elegir bidon o paquete sin contenido lo
  * vuelve a dejar pendiente en el mismo calculo que usan la ficha, el tablero, el listado, la bandeja y el Excel.
  */
 import { SECCIONES, camposObligatoriosAduana, camposObligatoriosCliente, type Seccion, type TipoProducto } from './campos';
+import { CLAVE_PREGUNTAS, estadoPreguntas, preguntasSinAprobar, textoPreguntas } from './preguntas';
 import { estaVacio } from './valores';
 
 export type ColorSeccion = 'verde' | 'amarillo';
@@ -77,13 +79,21 @@ export function calcularCompletitud({ tipo, valores }: EntradaCompletitud): Comp
   for (const seccion of SECCIONES) {
     const requeridos = camposObligatoriosCliente(tipo, seccion, valores);
     const faltantes = requeridos.filter((c) => estaVacio(valores[c.clave])).map((c) => c.clave);
-    const total = requeridos.length;
+    let total = requeridos.length;
+    // Preguntas de Especificaciones sin aprobar: un pendiente mas del area (la seccion no puede verse completa si falta una respuesta).
+    const preguntas = seccion === 'especificaciones' && preguntasSinAprobar(valores[CLAVE_PREGUNTAS]);
+    if (preguntas) {
+      faltantes.push(CLAVE_PREGUNTAS);
+      total += 1;
+    }
     const faltan = faltantes.length;
     faltanArea += faltan;
     totalArea += total;
 
     let estado: ColorSeccion = faltan === 0 ? 'verde' : 'amarillo';
     let texto = textoSeccion(faltan);
+    // Solo si las preguntas son lo UNICO que falta: si faltan campos reales, el conteo («Faltan 3») no se esconde.
+    if (preguntas && faltan === 1) texto = textoPreguntas(estadoPreguntas(valores[CLAVE_PREGUNTAS])!);
     if (seccion === 'especificaciones' && finalizada === 'NO') {
       estado = 'amarillo';
       texto = 'La aduana pidió más información';

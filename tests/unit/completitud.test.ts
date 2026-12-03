@@ -331,3 +331,49 @@ describe('A2: solicitud de la aduana y respuesta del area', () => {
     expect(soloIva.aduana.faltantes.sort()).toEqual(['clasificacion_finalizada', 'iva']);
   });
 });
+
+describe('preguntas de Especificaciones (reunion 2026-12-03): pendientes, resueltas y aprobadas', () => {
+  const con = (estado: unknown) => calcularCompletitud({ tipo: 'INSUMO', valores: llenar('INSUMO', { preguntas_estado: estado }) });
+
+  it('sin marca, Especificaciones sigue como siempre (verde) y no suma un campo', () => {
+    const base = calcularCompletitud({ tipo: 'INSUMO', valores: llenar('INSUMO') });
+    expect(base.secciones.especificaciones).toMatchObject({ estado: 'verde', faltan: 0, texto: 'Completa' });
+    const sinValor = con(null);
+    expect(sinValor.area.total).toBe(base.area.total);
+    expect(sinValor.tresSeccionesVerdes).toBe(true);
+  });
+
+  it('«Pendientes» la deja amarilla aunque el area haya llenado todo, y cuenta como lo que falta', () => {
+    const base = calcularCompletitud({ tipo: 'INSUMO', valores: llenar('INSUMO') });
+    const c = con('Pendientes');
+    expect(c.secciones.especificaciones).toMatchObject({
+      estado: 'amarillo',
+      faltan: 1,
+      faltantes: ['preguntas_estado'],
+      texto: 'Preguntas pendientes',
+    });
+    expect(c.area).toMatchObject({ faltan: 1, completo: false, total: base.area.total + 1 });
+    expect(c.tresSeccionesVerdes).toBe(false);
+    expect(c.secciones.producto.estado).toBe('verde');
+  });
+
+  it('«Resueltas» sigue amarilla hasta que alguien la apruebe', () => {
+    const c = con('Resueltas');
+    expect(c.secciones.especificaciones).toMatchObject({ estado: 'amarillo', faltan: 1, texto: 'Preguntas resueltas: falta aprobar' });
+    expect(c.tresSeccionesVerdes).toBe(false);
+  });
+
+  it('«Aprobadas» la deja verde y ya no se cuenta aparte', () => {
+    const base = calcularCompletitud({ tipo: 'INSUMO', valores: llenar('INSUMO') });
+    const c = con('Aprobadas');
+    expect(c.secciones.especificaciones).toMatchObject({ estado: 'verde', faltan: 0, texto: 'Completa' });
+    expect(c.area.total).toBe(base.area.total);
+    expect(c.tresSeccionesVerdes).toBe(true);
+  });
+
+  it('si ademas la aduana dijo «finalizada = NO», manda el texto de la aduana', () => {
+    const c = calcularCompletitud({ tipo: 'INSUMO', valores: llenar('INSUMO', { preguntas_estado: 'Pendientes', clasificacion_finalizada: 'NO' }) });
+    expect(c.secciones.especificaciones.texto).toBe('La aduana pidió más información');
+    expect(c.secciones.especificaciones.estado).toBe('amarillo');
+  });
+});
