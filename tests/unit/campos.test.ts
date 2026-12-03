@@ -22,7 +22,7 @@ import {
 
 describe('catalogo de campos contra la matriz del SPEC 7 con los cambios de la reunion (R-06)', () => {
   it('tiene exactamente las filas de la matriz', () => {
-    expect(matriz.filas).toHaveLength(32);
+    expect(matriz.filas).toHaveLength(33);
     expect(CAMPOS.map((c) => c.clave).sort()).toEqual(matriz.filas.map((f) => f.clave).sort());
   });
 
@@ -178,7 +178,7 @@ describe('catalogo de campos contra la matriz del SPEC 7 con los cambios de la r
     const claves = CAMPOS.filter((c) => c.seccion === 'producto').map((c) => c.clave);
     expect(claves).toEqual([
       'codigo', 'nombre_producto', 'tipo_producto', 'area_responsable', 'pais_origen', 'unidad_medida', 'proveedor', 'reembolsable',
-      'fecha_solicitud', 'dias_gestion',
+      'numero_importacion', 'fecha_solicitud', 'dias_gestion',
     ]);
     for (const k of ['pais_origen', 'proveedor']) expect(getCampo(k)).toMatchObject({ seccion: 'producto', grupo: 'C' });
     expect(getCampo('unidad_medida')?.etiqueta).toBe('Unidad de medida según factura');
@@ -192,6 +192,16 @@ describe('catalogo de campos contra la matriz del SPEC 7 con los cambios de la r
     ]);
     expect(getCampo('maquina_destino')?.etiqueta).toBe('Máquina de destino');
     expect(getCampo('fabricante')).toMatchObject({ seccion: 'detalle', grupo: 'C', tipoDato: 'texto' });
+  });
+
+  it('numero de importacion (reunion con aduana): texto libre de Producto, opcional en todos los tipos, lo llena el area', () => {
+    const k = getCampo('numero_importacion')!;
+    expect(k).toMatchObject({ etiqueta: 'Número de importación', seccion: 'producto', grupo: 'C', fila: 38, tipoDato: 'texto', maximo: 200, escribible: true });
+    expect(k.ayuda).toMatch(/pre-alerta/i);
+    for (const tipo of TIPOS_PRODUCTO) {
+      expect(obligatoriedadPara(k, tipo), tipo).toBe('P');
+      expect(camposObligatoriosCliente(tipo, 'producto', {}).map((x) => x.clave), tipo).not.toContain('numero_importacion');
+    }
   });
 
   it('arancel e IVA: la aduana los elige de una lista, justo despues de la partida', () => {

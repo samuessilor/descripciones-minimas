@@ -106,7 +106,7 @@ describe('estructura del libro (P-06)', () => {
     const base = libro.getWorksheet('Base')!;
     const encabezados = (base.getRow(1).values as string[]).slice(1);
     expect(encabezados).toHaveLength(COLUMNAS_BASE.length);
-    expect(encabezados.slice(0, 6)).toEqual(['Código', 'Descripción según factura', 'Tipo de producto', 'Área responsable', 'Estado', 'Etiqueta de estado']);
+    expect(encabezados.slice(0, 7)).toEqual(['Código', 'Descripción según factura', 'Tipo de producto', 'Área responsable', 'Número de importación', 'Estado', 'Etiqueta de estado']);
     expect(encabezados).toEqual(
       expect.arrayContaining(['Partida arancelaria final', 'Restricciones', 'Descripciones mínimas adicionales', 'Respuesta del área', 'Requiere RIM', 'Días en gestión', 'Producto: última edición por']),
     );
@@ -114,7 +114,7 @@ describe('estructura del libro (P-06)', () => {
     expect(encabezados).not.toContain('Valor unitario (USD)');
     // Las columnas del SPEC 15.1 con los cambios de la reunion (sin valor, cantidad a radicar ni clasificadores; con el area
     // responsable) mas la autoria por seccion (6).
-    expect(COLUMNAS_BASE.length).toBe(44);
+    expect(COLUMNAS_BASE.length).toBe(45);
   });
 
   it('congela la fila 1 y la primera columna, y deja autofiltro sobre todos los encabezados', async () => {

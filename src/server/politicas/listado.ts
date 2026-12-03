@@ -16,6 +16,7 @@ import { calcularCompletitud } from '@/dominio/completitud';
 import { diasEnGestion } from '@/dominio/dias-gestion';
 import { colorFicha, type ColorFicha, type EstadoFicha } from '@/dominio/estado';
 import type { TipoOrganizacion } from '@/dominio/permisos';
+import { textoDeValor } from '@/dominio/valores';
 import { condicionPartida, condicionTexto } from '../acciones/buscar';
 import type { Actor } from './actor';
 import { esHistorico, sinHistorico } from './historico';
@@ -112,6 +113,8 @@ export interface FilaListadoVista {
   id: string;
   codigo: string;
   nombreProducto: string;
+  /** Asunto del pre-alerta de la importacion a la que corresponde (texto libre); `null` si no se escribio. */
+  numeroImportacion: string | null;
   tipoProducto: TipoProducto;
   estado: EstadoFicha;
   color: ColorFicha;
@@ -296,6 +299,7 @@ export async function listarPagina(ej: Ejecutor, actor: Actor, f: FiltrosListado
       id: r.id,
       codigo: r.codigo,
       nombreProducto: r.nombreProducto,
+      numeroImportacion: textoDeValor(valores.numero_importacion).trim() || null,
       tipoProducto: tipo,
       estado,
       color: colorFicha(estado),

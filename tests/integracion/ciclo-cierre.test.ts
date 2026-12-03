@@ -13,6 +13,7 @@ import { enviarA } from '@/server/acciones/asignaciones';
 import { fijarPartida } from '@/server/acciones/partida';
 import { ErrorAccion } from '@/server/acciones/resultado';
 import { exportarBase } from '@/server/exportar';
+import { COLUMNAS_BASE } from '@/server/exportar/columnas';
 import { resumenInicioDe } from '@/server/politicas/colaboracion';
 import { vistaFicha } from '@/server/politicas/referencias';
 import { limiteTasa } from '@/db/esquema';
@@ -215,7 +216,7 @@ describe('Excel de 4 hojas como registro del ciclo', () => {
     const base = libro.getWorksheet('Base')!;
     let estado = '';
     base.eachRow((row, n) => {
-      if (n > 1 && row.getCell(1).text === 'CIC-EXCEL') estado = row.getCell(5).text;
+      if (n > 1 && row.getCell(1).text === 'CIC-EXCEL') estado = row.getCell(COLUMNAS_BASE.findIndex((c) => c.clave === 'estado') + 1).text;
     });
     expect(estado).toBeTruthy();
 

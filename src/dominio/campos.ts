@@ -166,6 +166,13 @@ export const CAMPOS: readonly CampoDef[] = [
     tipoDato: 'lista', opciones: REEMBOLSABLE, reglas: TODOS_O, maximo: 100,
     ayuda: 'Elige Sí, No o No aplica.',
   }),
+  // Reunion con la aduana (2026-12-03): las referencias se perdian entre importaciones. El area la sabe desde el inicio y la escribe
+  // aqui: es el asunto (subject) del pre-alerta, texto libre. Opcional: no cambia el color de ninguna seccion.
+  def({
+    clave: 'numero_importacion', etiqueta: 'Número de importación', seccion: 'producto', grupo: 'C', fila: 38, confianza: 'F',
+    tipoDato: 'texto', reglas: TODOS_P, maximo: 200,
+    ayuda: 'Escribe el asunto (subject) del pre-alerta de la importación a la que corresponde.',
+  }),
   def({
     clave: 'fecha_solicitud', etiqueta: 'Fecha de solicitud', seccion: 'producto', grupo: 'S', fila: 3, confianza: 'F',
     tipoDato: 'fecha', reglas: TODOS_P,

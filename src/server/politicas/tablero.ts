@@ -17,6 +17,7 @@ import { diasEnGestion } from '@/dominio/dias-gestion';
 import { nombreDeArea } from '@/dominio/areas';
 import type { EstadoFicha } from '@/dominio/estado';
 import type { Rol, TipoOrganizacion } from '@/dominio/permisos';
+import { textoDeValor } from '@/dominio/valores';
 import type { Actor } from './actor';
 import { sinHistorico } from './historico';
 import { condicionVisible, nombreDeAutor } from './referencias';
@@ -116,6 +117,8 @@ export interface FilaTablero {
   id: string;
   codigo: string;
   nombreProducto: string;
+  /** Asunto del pre-alerta de la importacion a la que corresponde (texto libre); `null` si no se escribio. */
+  numeroImportacion: string | null;
   tipoProducto: TipoProducto;
   estado: EstadoFicha;
   /** Area responsable con cuentas activas (C1); `null` si no tiene o nadie responde por ella. */
@@ -264,6 +267,7 @@ export async function tableroDe(ej: Ejecutor, actor: Actor, ahora: Date): Promis
       area,
       codigo: r.codigo,
       nombreProducto: r.nombreProducto,
+      numeroImportacion: textoDeValor(valores.numero_importacion).trim() || null,
       tipoProducto: tipo,
       estado,
       partida: r.partida,

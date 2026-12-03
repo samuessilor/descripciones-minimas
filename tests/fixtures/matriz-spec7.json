@@ -15,6 +15,7 @@
     { "fila": 14, "clave": "fabricante",               "seccion": "detalle",          "obl": ["O","O","O","O","O"], "grupo": "C", "conf": "F" },
     { "fila": 15, "clave": "proveedor",                "seccion": "producto",         "obl": ["O","O","O","O","O"], "grupo": "C", "conf": "F" },
     { "fila": 35, "clave": "reembolsable",             "seccion": "producto",         "obl": ["O","O","O","O","O"], "grupo": "C", "conf": "S" },
+    { "fila": 38, "clave": "numero_importacion",       "seccion": "producto",         "obl": ["P","P","P","P","P"], "grupo": "C", "conf": "F" },
     { "fila": 10, "clave": "materia_constitutiva",     "seccion": "detalle",          "obl": ["O","O","P","O","O"], "grupo": "C", "conf": "S" },
     { "fila": 11, "clave": "aspecto_fisico",           "seccion": "detalle",          "obl": ["O","O","O","O","O"], "grupo": "C", "conf": "F" },
     { "fila": 12, "clave": "marca",                    "seccion": "detalle",          "obl": ["O","O","O","O","O"], "grupo": "C", "conf": "F" },
@@ -37,7 +38,7 @@
   "retiradas": ["cantidad_rim", "valor_unitario", "cantidad_a_radicar", "primer_clasificador", "segundo_clasificador"],
   "no_aplica": ["aspecto_fisico", "descripciones_minimas", "restricciones", "observaciones_aduana"],
   "orden_pantalla": {
-    "producto": ["codigo", "nombre_producto", "tipo_producto", "area_responsable", "pais_origen", "unidad_medida", "proveedor", "reembolsable", "fecha_solicitud", "dias_gestion"],
+    "producto": ["codigo", "nombre_producto", "tipo_producto", "area_responsable", "pais_origen", "unidad_medida", "proveedor", "reembolsable", "numero_importacion", "fecha_solicitud", "dias_gestion"],
     "detalle": ["descripcion_factura", "uso", "maquina_destino", "funciones", "fabricante", "materia_constitutiva", "aspecto_fisico", "marca", "tipo_empaque", "cantidad_empaque", "fecha_fabricacion"],
     "especificaciones": ["requiere_rim", "adjuntos", "partida_arancelaria", "arancel", "iva", "descripciones_minimas", "informacion_adicional", "restricciones", "clasificacion_finalizada"],
     "complementos_aduana": ["observaciones_aduana", "respuesta_area"]

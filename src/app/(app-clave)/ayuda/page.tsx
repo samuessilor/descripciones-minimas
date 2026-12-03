@@ -71,6 +71,10 @@ export default async function Ayuda() {
             <li>
               «¿Requiere registro de importación (RIM)?»: si eliges «Sí», aparece «Cantidad» y hay que llenarla; con «No» no se pide.
             </li>
+            <li>
+              «Número de importación» (en Producto) es opcional: escribe el asunto del pre-alerta de la importación a la que corresponde la referencia, para que nadie la pierda de vista.
+              Sale como columna en el Resumen, en Referencias y en el Excel.
+            </li>
             <li>«Información adicional» es opcional: lo que el área quiera añadir.</li>
             <li>Nadie puede borrar lo que escribió otra persona: cada campo guarda su historial y se puede restaurar un valor anterior con su motivo.</li>
             <li>La foto es opcional.</li>

@@ -34,6 +34,8 @@ export interface ColumnaTabla<T> {
   className?: string;
   /** En movil no se muestra la columna en la tarjeta. */
   noEnTarjeta?: boolean;
+  /** En movil no se muestra la columna en la tarjeta de las filas donde no hay nada que decir (por ejemplo, un dato opcional vacio). */
+  omitirEnTarjeta?: (fila: T) => boolean;
 }
 
 /** Clases literales (Tailwind solo genera las que ve escritas): 42rem, 56rem y 72rem de contenedor. */
@@ -141,7 +143,7 @@ export function TablaDatos<T>({
               </div>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                 {columnas.map((c, i) =>
-                  i === iPrincipal || (i === 0 && iPrincipal !== 0) || c.noEnTarjeta ? null : (
+                  i === iPrincipal || (i === 0 && iPrincipal !== 0) || c.noEnTarjeta || c.omitirEnTarjeta?.(f) ? null : (
                     <div key={c.id} className="contents">
                       <dt className="text-tinta-suave">{c.etiquetaTarjeta ?? (typeof c.encabezado === 'string' ? c.encabezado : c.id)}</dt>
                       <dd className="min-w-0 break-words text-tinta">{c.celda(f)}</dd>

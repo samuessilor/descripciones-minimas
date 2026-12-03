@@ -101,8 +101,9 @@ export default async function Tablero() {
           <EstadoVacio titulo="No hay referencias abiertas" descripcion="Todo lo que se pidió ya está clasificado." />
         ) : (
           <Tarjeta className="overflow-hidden">
-            <div className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,2.4fr)_minmax(0,1.3fr)_5.5rem] gap-4 border-b border-borde-suave bg-superficie-2 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-tinta-suave lg:grid">
+            <div className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,2.4fr)_minmax(0,1.3fr)_5.5rem] gap-4 border-b border-borde-suave bg-superficie-2 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-tinta-suave lg:grid">
               <span>Referencia</span>
+              <span>Número de importación</span>
               <span>Partes</span>
               <span>Quién falta</span>
               <span className="text-right">Días</span>
@@ -130,7 +131,7 @@ export default async function Tablero() {
                 <li key={f.id}>
                   <Link
                     href={`/referencias/${f.id}`}
-                    className="grid items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-superficie-2 focus-visible:outline-2 focus-visible:outline-foco sm:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_9rem_5.5rem]"
+                    className="grid items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-superficie-2 focus-visible:outline-2 focus-visible:outline-foco sm:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_9rem_5.5rem]"
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold text-tinta">{f.codigo}</span>
@@ -138,6 +139,7 @@ export default async function Tablero() {
                         {f.nombreProducto} · {ETIQUETA_TIPO[f.tipoProducto]}
                       </span>
                     </span>
+                    <NumeroImportacion valor={f.numeroImportacion} desde="sm" encabezado={false} />
                     <span className="truncate text-sm tabular-nums text-tinta-suave">{f.partida ? `Partida ${f.partida}` : 'Sin partida'}</span>
                     <span className="inline-flex items-center gap-1.5 text-sm font-medium text-verde-texto">
                       <CircleCheck aria-hidden className="size-4" />
@@ -200,7 +202,7 @@ function FilaAbierta({ f }: { f: FilaTablero }) {
     <li>
       <Link
         href={`/referencias/${f.id}`}
-        className="grid items-start gap-x-4 gap-y-2 px-4 py-3 hover:bg-superficie-2 focus-visible:outline-2 focus-visible:outline-foco lg:grid-cols-[minmax(0,1.3fr)_minmax(0,2.4fr)_minmax(0,1.3fr)_5.5rem]"
+        className="grid items-start gap-x-4 gap-y-2 px-4 py-3 hover:bg-superficie-2 focus-visible:outline-2 focus-visible:outline-foco lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,2.4fr)_minmax(0,1.3fr)_5.5rem]"
       >
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold text-tinta">{f.codigo}</span>
@@ -208,6 +210,7 @@ function FilaAbierta({ f }: { f: FilaTablero }) {
             {f.nombreProducto} · {ETIQUETA_TIPO[f.tipoProducto]}
           </span>
         </span>
+        <NumeroImportacion valor={f.numeroImportacion} desde="lg" encabezado />
         <span className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {PARTES.map((p) => (
             <Parte key={p} parte={p} f={f} />
@@ -220,6 +223,26 @@ function FilaAbierta({ f }: { f: FilaTablero }) {
         </span>
       </Link>
     </li>
+  );
+}
+
+const COLUMNA_DESDE = {
+  sm: { vacio: 'hidden sm:block', sinEncabezado: '', conEncabezado: 'sm:sr-only' },
+  lg: { vacio: 'hidden lg:block', sinEncabezado: '', conEncabezado: 'lg:sr-only' },
+} as const;
+
+/**
+ * Asunto del pre-alerta de la importacion. Como columna desde `desde`; en pantallas mas angostas solo se pinta si existe.
+ * Su nombre va delante: visible donde la columna no tiene encabezado (Cerradas) o la pantalla es angosta, y solo para lectores
+ * de pantalla cuando el encabezado ya esta a la vista.
+ */
+function NumeroImportacion({ valor, desde, encabezado }: { valor: string | null; desde: keyof typeof COLUMNA_DESDE; encabezado: boolean }) {
+  const c = COLUMNA_DESDE[desde];
+  return (
+    <span className={cn('min-w-0 break-words text-sm text-tinta-suave', !valor && c.vacio)}>
+      {valor ? <span className={cn('font-semibold', encabezado ? c.conEncabezado : c.sinEncabezado)}>Importación: </span> : null}
+      {valor ?? '—'}
+    </span>
   );
 }
 

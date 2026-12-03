@@ -20,6 +20,12 @@ describe('texto de busqueda (6.4, D-18)', () => {
     );
   });
 
+  it('el numero de importacion tambien se busca (para no perder la referencia entre importaciones)', () => {
+    const t = construirTextoBusqueda({ codigo: 'X1', nombreProducto: 'Algo', partida: null, valores: { numero_importacion: 'Pre-alerta OC 4500123 Línea 2' } });
+    expect(t.split(' ')).toContain('4500123');
+    expect(t).toContain('pre-alerta oc 4500123 linea 2');
+  });
+
   it('el codigo normalizado permite encontrar variantes sin separadores', () => {
     const t = construirTextoBusqueda({ codigo: '10254-KIT', nombreProducto: 'Filtro absoluto', partida: null, valores: {} });
     expect(t.split(' ')).toContain('10254kit');

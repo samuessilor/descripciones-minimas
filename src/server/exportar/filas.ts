@@ -194,6 +194,7 @@ function construirFila(
     nombre: f.nombreProducto,
     tipo: ETIQUETA_TIPO[tipo],
     area_responsable: texto('area_responsable'),
+    numero_importacion: texto('numero_importacion'),
     estado: textoEstado,
     etiqueta,
     fecha_solicitud: fechaSolo(f.fechaSolicitud),

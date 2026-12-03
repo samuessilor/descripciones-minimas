@@ -20,7 +20,7 @@ export function prefijoPartida(texto: string): string {
 
 /**
  * `texto_busqueda` (6.4): codigo, descripcion segun factura (`nombre_producto`), nombre comercial, marca, proveedor, fabricante,
- * partida y maquina de destino, normalizado (minusculas, sin tildes, espacios colapsados). Se
+ * partida, maquina de destino y numero de importacion, normalizado (minusculas, sin tildes, espacios colapsados). Se
  * agrega ademas el codigo normalizado para que `B3210KIT5` encuentre `B32 10-KIT5`.
  */
 export function construirTextoBusqueda(e: EntradaBusqueda): string {
@@ -36,6 +36,7 @@ export function construirTextoBusqueda(e: EntradaBusqueda): string {
       textoDeValor(v.fabricante),
       e.partida ?? '',
       textoDeValor(v.maquina_destino),
+      textoDeValor(v.numero_importacion),
     ].join(' '),
   );
 }

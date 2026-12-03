@@ -135,6 +135,16 @@ export default async function Referencias({ searchParams }: { searchParams: Prom
       className: 'max-w-[18rem]',
       etiquetaTarjeta: 'Producto',
     },
+    {
+      id: 'importacion',
+      encabezado: 'Número de importación',
+      ocultarBajo: 'lg',
+      celda: (f) =>
+        f.numeroImportacion ? <span className="line-clamp-2 break-words">{f.numeroImportacion}</span> : <span className="text-tinta-suave">—</span>,
+      className: 'max-w-[12rem]',
+      etiquetaTarjeta: 'Número de importación',
+      omitirEnTarjeta: (f) => !f.numeroImportacion,
+    },
     // Tipo y Actualizada se ocultan bajo 1152 px de tabla: con menu lateral, las 9 columnas no caben ni a 1440 px de ventana
     { id: 'tipo', encabezado: 'Tipo', ocultarBajo: 'xl', celda: (f) => <span className="text-tinta-suave">{ETIQUETA_TIPO[f.tipoProducto]}</span> },
     { id: 'falta', encabezado: 'Falta', celda: (f) => <Faltante fila={f} />, etiquetaTarjeta: 'Falta' },

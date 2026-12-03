@@ -208,7 +208,7 @@ describe('listarPagina', () => {
     const r = await listarPagina(e.db, e.edward, filtros(), new Date());
     const fila = r.filas[0]!;
     expect(Object.keys(fila).sort()).toEqual(
-      ['actualizadaEn', 'archivada', 'area', 'codigo', 'color', 'diasEnGestion', 'esperaRespuesta', 'estado', 'faltan', 'id', 'nombreProducto', 'partida', 'pendiente', 'responsables', 'sinResponsable', 'tipoProducto', 'total'].sort(),
+      ['actualizadaEn', 'archivada', 'area', 'codigo', 'color', 'diasEnGestion', 'esperaRespuesta', 'estado', 'faltan', 'id', 'nombreProducto', 'numeroImportacion', 'partida', 'pendiente', 'responsables', 'sinResponsable', 'tipoProducto', 'total'].sort(),
     );
     expect(JSON.stringify(r)).not.toContain('"datos"'); // el listado nunca lleva `datos` al navegador
   });
