@@ -18,7 +18,7 @@ import { reabrir } from '@/server/acciones/cierre';
 import { guardarCampo } from '@/server/acciones/guardar-campo';
 import { NombresUsuarios } from '@/server/exportar/filas';
 import { cargarHistorial } from '@/server/exportar/historial';
-import { asegurarCuentaHistorico, aplicarImportacion, construirFicha, planificarImportacion } from '@/server/importar/historico';
+import { asegurarAreaEnCatalogo, asegurarCuentaHistorico, aplicarImportacion, construirFicha, planificarImportacion } from '@/server/importar/historico';
 import { leerLibro } from '@/server/importar/leer-libro';
 import { crearPlantilla } from '@/server/importar/plantilla';
 import { cargarReferenciaVisible, listarReferencias } from '@/server/politicas/referencias';
@@ -354,5 +354,20 @@ describe('defectos que encontro la revision', () => {
     expect(errores).toContain('Uso/Función específica del producto: la celda tiene una fórmula sin valor calculado');
     expect(errores).toContain('Fabricante: la celda tiene una fórmula sin valor calculado');
     expect(lectura.filas[0]!.celdas.materia_constitutiva).toBe('85%');
+  });
+
+  it('un area que la plataforma no tiene: error sin la opcion, valida con areasExtra, y asegurarAreaEnCatalogo la crea una sola vez', async () => {
+    const buffer = await libroCon([{ ...completa, codigo: 'AREA-NUEVA-1', area_responsable: 'Supply' }]);
+    const lectura = await leerLibro(buffer);
+    const sin = await planificarImportacion(e.db, lectura.filas, new Date('2026-11-10T15:00:00Z'));
+    expect(sin.validas).toHaveLength(0);
+    expect(sin.rechazadas[0]!.errores.join(' | ')).toContain('Área «Supply» no válida');
+    const con = await planificarImportacion(e.db, lectura.filas, new Date('2026-11-10T15:00:00Z'), { areasExtra: ['Supply'] });
+    expect(con.validas).toHaveLength(1);
+    expect(con.validas[0]!.valores.find(([c]) => c === 'area_responsable')?.[1]).toBe('Supply');
+    expect(await asegurarAreaEnCatalogo(e.db, 'area supply')).toBe('Supply');
+    expect(await asegurarAreaEnCatalogo(e.db, 'SUPPLY')).toBe('Supply');
+    const aplicado = await planificarImportacion(e.db, lectura.filas, new Date('2026-11-10T15:00:00Z'));
+    expect(aplicado.validas).toHaveLength(1);
   });
 });

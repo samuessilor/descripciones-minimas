@@ -6,6 +6,7 @@
  *
  *   sin --aplicar     PRUEBA EN SECO: lee, valida y escribe el informe; no toca la base. Se corre las veces que haga falta.
  *   --aplicar         carga las filas validas. Si hay filas con errores NO carga nada, salvo con --omitir-errores.
+ *   --crear-area <n>  crea el area <n> en el catalogo si no existe (solo con --aplicar; en la prueba en seco ya cuenta como valida).
  *   --informe <ruta>  donde guardar el informe (por defecto, junto al archivo: «<archivo>-informe.xlsx»).
  *
  * Idempotente: lo que ya esta en la plataforma se omite (nunca se sobrescribe), asi que despues de corregir el Excel se puede
@@ -17,7 +18,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { crearConexion } from '../src/db/conexion';
 import { cargarConfig } from '../src/server/config';
-import { aplicarImportacion, planificarImportacion } from '../src/server/importar/historico';
+import { aplicarImportacion, asegurarAreaEnCatalogo, planificarImportacion } from '../src/server/importar/historico';
 import { crearInforme, resumenEnTexto } from '../src/server/importar/informe';
 import { leerLibro } from '../src/server/importar/leer-libro';
 
@@ -28,7 +29,8 @@ const valorDe = (bandera: string): string | undefined => {
 };
 const aplicar = args.includes('--aplicar');
 const omitirErrores = args.includes('--omitir-errores');
-const archivo = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--informe');
+const areaNueva = valorDe('--crear-area');
+const archivo = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--informe' && args[i - 1] !== '--crear-area');
 if (!archivo) {
   console.error('Uso: npm run importar:historico -- C:\\ruta\\historico.xlsx [--aplicar] [--omitir-errores] [--informe C:\\ruta\\informe.xlsx]');
   process.exit(1);
@@ -71,7 +73,7 @@ try {
     console.error(`Al archivo le faltan columnas indispensables: ${lectura.columnasFaltantes.join(', ')}. Usa la hoja «Referencias» de la plantilla.`);
     process.exitCode = 1;
   } else {
-    const plan = await planificarImportacion(conexion.db, lectura.filas);
+    const plan = await planificarImportacion(conexion.db, lectura.filas, new Date(), { areasExtra: areaNueva ? [areaNueva] : [] });
     console.log(['', ...resumenEnTexto(plan, lectura)].join('\n'));
     if (plan.valoresDesconocidos.length > 0) {
       console.log('\nValores de lista que la plataforma no tiene (agrégalos en Administración › Catálogos si son reales):');
@@ -90,6 +92,7 @@ try {
       } else if (plan.validas.length === 0) {
         console.log('\nNo hay filas nuevas para cargar.');
       } else {
+        if (areaNueva) console.log(`\nÁrea «${await asegurarAreaEnCatalogo(conexion.db, areaNueva)}» lista en el catálogo.`);
         console.log(`\nCargando ${plan.validas.length} referencia(s) en ${destino}…`);
         try {
           const r = await aplicarImportacion(conexion.db, plan, {

@@ -17,8 +17,10 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { campoHistorial, catalogoItem, organizacion, partidaArancelaria, referencia, usuario } from '@/db/esquema';
 import type { Datos } from '@/db/esquema/nucleo';
 import type { Db, Ejecutor } from '@/db/tipos';
+import { nombreLimpioDeArea } from '@/dominio/areas';
 import { construirTextoBusqueda } from '@/dominio/busqueda';
 import { fechaBogota } from '@/dominio/dias-gestion';
+import { normalizarTexto } from '@/dominio/normalizacion';
 import { CORREO_HISTORICO, instanteDeFecha, NOMBRE_HISTORICO } from '@/dominio/historico-importado';
 import { interpretarFila, type FilaInterpretada, type ResultadoFila } from '@/dominio/plantilla-historico';
 import { auditar } from '../auditoria';
@@ -63,9 +65,37 @@ export async function listasDeCatalogos(db: Ejecutor): Promise<{ unidad_medida: 
   };
 }
 
-export async function planificarImportacion(db: Ejecutor, filas: readonly FilaLeida[], ahora: Date = new Date()): Promise<PlanImportacion> {
+/**
+ * Crea un area en el catalogo si no existe (o la reactiva). Idempotente; la usa el importador cuando el historico trae un area
+ * que aun no esta en la plataforma (p. ej. «Supply»). Devuelve el nombre exacto que quedo.
+ */
+export async function asegurarAreaEnCatalogo(db: Ejecutor, nombre: string): Promise<string> {
+  const limpio = nombreLimpioDeArea(nombre);
+  if (!limpio) throw new Error(`Nombre de área no válido: «${nombre}».`);
+  const existentes = await db.select().from(catalogoItem).where(eq(catalogoItem.catalogo, 'area'));
+  const igual = existentes.find((x) => normalizarTexto(x.valor) === normalizarTexto(limpio));
+  if (igual) {
+    if (!igual.activo) await db.update(catalogoItem).set({ activo: true }).where(eq(catalogoItem.id, igual.id));
+    return igual.valor;
+  }
+  const orden = existentes.reduce((m, x) => Math.max(m, x.orden), -1) + 1;
+  await db.insert(catalogoItem).values({ catalogo: 'area', valor: limpio, orden, activo: true });
+  return limpio;
+}
+
+export async function planificarImportacion(
+  db: Ejecutor,
+  filas: readonly FilaLeida[],
+  ahora: Date = new Date(),
+  opciones: { areasExtra?: readonly string[] } = {},
+): Promise<PlanImportacion> {
   const hoy = fechaBogota(ahora);
   const catalogos = await listasDeCatalogos(db);
+  // Areas que se van a crear al aplicar: en la prueba en seco ya cuentan como validas.
+  for (const a of opciones.areasExtra ?? []) {
+    const limpio = nombreLimpioDeArea(a);
+    if (limpio && !catalogos.area.some((x) => normalizarTexto(x) === normalizarTexto(limpio))) catalogos.area.push(limpio);
+  }
   const plan: PlanImportacion = { hoy, validas: [], rechazadas: [], avisos: [], yaExisten: [], repetidas: [], partidasNuevas: [], valoresDesconocidos: [] };
   const desconocidos = new Map<string, { catalogo: string; valor: string; filas: number }>();
 
