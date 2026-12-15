@@ -35,6 +35,8 @@ export type AccionAuditada =
   | 'crear_referencia'
   // Carga del historico anterior a la plataforma (`npm run importar:historico`); la hace la cuenta «Histórico importado».
   | 'importar_historico'
+  | 'corregir_tipo_historico'
+  | 'corregir_campos_historico'
   // Administracion (H5)
   | 'editar_usuario'
   | 'crear_organizacion'

@@ -15,6 +15,7 @@ import { nombreSinMarca } from '@/dominio/colaboracion';
 import { calcularCompletitud, type Completitud } from '@/dominio/completitud';
 import { diasEnGestion } from '@/dominio/dias-gestion';
 import { colorFicha, etiquetaFicha, type ColorFicha, type EstadoFicha, type EtiquetaFicha } from '@/dominio/estado';
+import { esCuentaDelHistorico } from '@/dominio/historico-importado';
 import { autorVisible, campoConHistorialVisible, motivoVisible, type OrigenAutor, type TipoOrganizacion } from '@/dominio/permisos';
 import { ErrorAccion } from '../acciones/resultado';
 import type { Actor } from './actor';
@@ -108,6 +109,8 @@ export async function cargarReferenciaBloqueada(tx: Tx, actor: Actor, id: string
 interface InfoAutor extends OrigenAutor {
   id: string;
   nombre: string;
+  /** La cuenta del sistema que cargo el historico: lo suyo se corrige sin motivo. */
+  deSistema?: boolean;
 }
 
 async function cargarAutores(ej: Ejecutor, ids: string[]): Promise<Map<string, InfoAutor>> {
@@ -120,11 +123,12 @@ async function cargarAutores(ej: Ejecutor, ids: string[]): Promise<Map<string, I
       nombre: usuario.nombre,
       organizacionId: usuario.organizacionId,
       organizacionTipo: usuario.organizacionTipo,
+      email: usuario.email,
     })
     .from(usuario)
     .where(inArray(usuario.id, unicos));
-  for (const f of filas) {
-    mapa.set(f.id, { ...f, organizacionTipo: f.organizacionTipo as TipoOrganizacion });
+  for (const { email, ...f } of filas) {
+    mapa.set(f.id, { ...f, organizacionTipo: f.organizacionTipo as TipoOrganizacion, deSistema: esCuentaDelHistorico(email) });
   }
   return mapa;
 }
@@ -149,6 +153,8 @@ export interface CampoVista {
   autor: string;
   /** El valor vigente lo puso el propio actor (no pide motivo para cambiarlo). */
   propio: boolean;
+  /** Corregir este valor no pide motivo (lo puso la cuenta del sistema del historico; nadie recibe aviso). */
+  sinMotivo?: boolean;
   instante: string;
 }
 
@@ -192,6 +198,7 @@ export async function vistaFicha(ej: Ejecutor, actor: Actor, id: string, ahora: 
       version: e.n,
       autor: nombreDeAutor(actor, autores.get(e.a)),
       propio: e.a === actor.usuarioId,
+      sinMotivo: autores.get(e.a)?.deSistema ?? false,
       instante: e.t,
     };
   }

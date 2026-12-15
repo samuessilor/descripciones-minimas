@@ -212,7 +212,8 @@ export function Cajon({
 /**
  * Dialogo de confirmacion (patron estandar): titulo con la accion, una frase que dice que pasara, y dos
  * botones con verbos («Cerrar clasificacion» / «Todavia no»), nunca «Aceptar / Cancelar». Con `pedirMotivo`
- * el boton no se activa hasta que haya un motivo con texto visible (reabrir, archivar, reemplazar valor ajeno).
+ * el boton no se activa hasta que haya un motivo con texto visible (archivar, reemplazar valor ajeno); con
+ * `motivoOpcional` el motivo se ofrece pero no se exige (reabrir una clasificacion).
  *
  *   <DialogoConfirmacion abierto titulo="Cerrar la clasificacion" descripcion="La referencia quedara en verde…"
  *     confirmar="Cerrar clasificacion" cancelar="Todavia no" onConfirmar={async (motivo) => { … }} onCerrar={…} />
@@ -230,7 +231,8 @@ export function DialogoConfirmacion({
   onConfirmar,
   peligro = false,
   pedirMotivo = false,
-  etiquetaMotivo = 'Motivo',
+  motivoOpcional = false,
+  etiquetaMotivo = motivoOpcional ? 'Motivo (opcional)' : 'Motivo',
   ayudaMotivo,
   children,
 }: {
@@ -243,6 +245,7 @@ export function DialogoConfirmacion({
   onConfirmar: (motivo: string) => void | Promise<void>;
   peligro?: boolean;
   pedirMotivo?: boolean;
+  motivoOpcional?: boolean;
   etiquetaMotivo?: string;
   ayudaMotivo?: string;
   children?: ReactNode;
@@ -286,7 +289,7 @@ export function DialogoConfirmacion({
             variante={peligro ? 'peligro' : 'primario'}
             onClick={aceptar}
             cargando={enCurso}
-            disabled={pedirMotivo && !visible}
+            disabled={pedirMotivo && !motivoOpcional && !visible}
           >
             {confirmar}
           </Boton>

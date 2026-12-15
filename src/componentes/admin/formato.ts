@@ -105,6 +105,8 @@ export const ETIQUETA_ACCION: Record<string, string> = {
   cancelar_asignacion: 'Canceló un pendiente',
   retencion: 'Limpieza automática',
   importar_historico: 'Cargó el histórico anterior a la plataforma',
+  corregir_tipo_historico: 'Corrigió el tipo de producto de referencias del histórico',
+  corregir_campos_historico: 'Corrigió datos de referencias del histórico',
   ver_clave: 'Vio la contraseña de una cuenta',
   eliminar_referencia: 'Eliminó una referencia',
   eliminar_cuenta: 'Eliminó una cuenta',

@@ -48,6 +48,8 @@ interface Vigente {
   autor: string;
   instante: string;
   propio: boolean;
+  /** Lo puso la cuenta del sistema del historico: se corrige sin motivo. */
+  sinMotivo?: boolean;
 }
 
 export interface PropsCampo {
@@ -125,6 +127,7 @@ export function CampoFicha(props: PropsCampo) {
     autor: vista?.autor ?? '',
     instante: vista?.instante ?? '',
     propio: vista?.propio ?? true,
+    sinMotivo: vista?.sinMotivo ?? false,
   });
   const [borrador, setBorrador] = useState<Borrador>(valorABorrador(def, vista?.valor ?? null));
   const [fase, setFaseInterna] = useState<FaseCampo>('limpio');
@@ -173,14 +176,14 @@ export function CampoFicha(props: PropsCampo) {
   if (vista && vista.version !== versionVista) {
     setVersionVista(vista.version);
     if (!sucio && vista.version !== vigente.version) {
-      setVigente({ valor: vista.valor, version: vista.version, autor: vista.autor, instante: vista.instante, propio: vista.propio });
+      setVigente({ valor: vista.valor, version: vista.version, autor: vista.autor, instante: vista.instante, propio: vista.propio, sinMotivo: vista.sinMotivo ?? false });
       setBorrador(valorABorrador(def, vista.valor));
       setFaseInterna('limpio');
     }
   }
 
   const hayValor = vigente.version > 0 && vigente.valor !== null;
-  const pideMotivo = hayValor && !vigente.propio;
+  const pideMotivo = hayValor && !vigente.propio && !vigente.sinMotivo;
 
   const guardar = useCallback(
     async (b: Borrador, opciones: { desambiguar?: 'decimal' | 'entero' } = {}) => {
@@ -196,7 +199,7 @@ export function CampoFicha(props: PropsCampo) {
         guardarBorradorLocal(referenciaId, def.clave, null);
         return;
       }
-      const necesitaMotivo = act.vigente.version > 0 && act.vigente.valor !== null && !act.vigente.propio;
+      const necesitaMotivo = act.vigente.version > 0 && act.vigente.valor !== null && !act.vigente.propio && !act.vigente.sinMotivo;
       if (necesitaMotivo && act.motivo.trim() === '') {
         setFase('falta_motivo');
         setMensaje('Escribe el motivo para guardar. La persona que puso este valor recibirá un aviso.');

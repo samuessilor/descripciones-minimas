@@ -16,6 +16,7 @@ import { and, eq } from 'drizzle-orm';
 import { campoHistorial, edicionActiva, referencia, usuario } from '@/db/esquema';
 import type { Tx } from '@/db/tipos';
 import { COLUMNA_PROMOVIDA, getCampo } from '@/dominio/campos';
+import { esCuentaDelHistorico } from '@/dominio/historico-importado';
 import { construirTextoBusqueda } from '@/dominio/busqueda';
 import { solicitudSinRespuesta } from '@/dominio/completitud';
 import { CLAVE_PREGUNTAS, validarCambioDePreguntas } from '@/dominio/preguntas';
@@ -76,6 +77,13 @@ function valorPromovido(clave: string, valor: unknown): string | null {
   return valor === null || valor === undefined ? null : String(valor);
 }
 
+/** El valor vigente lo escribio la cuenta del sistema que carga el historico (cuenta inactiva, sin persona detras). */
+async function esValorDelHistorico(tx: Tx, autorId: string | undefined): Promise<boolean> {
+  if (!autorId) return false;
+  const [a] = await tx.select({ email: usuario.email }).from(usuario).where(eq(usuario.id, autorId)).limit(1);
+  return !!a && esCuentaDelHistorico(a.email);
+}
+
 export async function aplicarEscritura(
   tx: Tx,
   actor: Actor,
@@ -120,7 +128,8 @@ export async function aplicarEscritura(
         'No se puede dejar vacío un valor que puso otra persona. Si está mal, cámbialo y cuéntale por qué.',
       );
     }
-    if (!motivo) {
+    // Lo que puso la cuenta del sistema al cargar el historico no tiene a quien avisar ni a quien pedirle cuentas: corregirlo no pide motivo.
+    if (!motivo && !(await esValorDelHistorico(tx, vigente?.a))) {
       throw new ErrorAccion(
         'FALTA_MOTIVO',
         'Escribe el motivo para guardar. La persona que puso este valor recibirá un aviso.',

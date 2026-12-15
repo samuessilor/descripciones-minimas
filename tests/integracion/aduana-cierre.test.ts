@@ -329,15 +329,16 @@ describe('dias en gestion (P-13 / CA-33)', () => {
 });
 
 describe('reabrir', () => {
-  it('exige motivo, la reabre la aduana o el admin, nunca el solicitante, y vuelve a amarillo', async () => {
+  it('la reabren solo el admin y la supervisora (sin exigir motivo), nunca la aduana ni el solicitante, y vuelve a amarillo', async () => {
     const id = await fichaEnAduana(e, { llena: true });
     await ponerPartida(id);
     await finalizar(e.ctx(e.brian), { referenciaId: id, motivoCerrarDeTodosModos: 'ok' });
 
-    expect((await fallo(reabrir(e.ctx(e.brian), { referenciaId: id, motivo: '  ' }))).codigo).toBe('FALTA_MOTIVO');
     expect((await fallo(reabrir(e.ctx(e.edward), { referenciaId: id, motivo: 'quiero' }))).codigo).toBe('SIN_PERMISO');
+    expect((await fallo(reabrir(e.ctx(e.brian), { referenciaId: id, motivo: 'soy la aduana' }))).codigo).toBe('SIN_PERMISO');
 
-    await reabrir(e.ctx(e.brian), { referenciaId: id, motivo: 'Cambió el proveedor.' });
+    // Sin motivo (ausente o en blanco) tambien reabre: el motivo es opcional.
+    await reabrir(e.ctx(e.admin), { referenciaId: id });
     const f = await estadoDe(e, id);
     expect(f.estado).toBe('EN_GESTION');
     expect(f.clasificadaPor).toBeNull();
@@ -345,7 +346,7 @@ describe('reabrir', () => {
 
     const fin = await historialDe(e, id, 'clasificacion_finalizada');
     expect(fin[0]).toMatchObject({ valor: 'NO', tipoEvento: 'sistema' });
-    expect(fin[0]?.motivo).toContain('Cambió el proveedor.');
+    expect(fin[0]?.motivo).toBe('Reapertura.'); // sin motivo: queda constancia de la reapertura igual
     expect(fin[1]).toMatchObject({ valor: 'SI' }); // el cierre anterior sigue en el historial
 
     const v = await vistaFicha(e.db, e.brian, id, new Date());
@@ -361,13 +362,17 @@ describe('reabrir', () => {
     await escribir(e, e.brian, id, 'observaciones_aduana', 'Ajustada.');
     await finalizar(e.ctx(e.brian), { referenciaId: id, motivoCerrarDeTodosModos: 'ok de nuevo' });
     expect((await estadoDe(e, id)).estado).toBe('CLASIFICADA');
+    await reabrir(e.ctx(e.admin), { referenciaId: id, motivo: '   ' });
+    expect((await estadoDe(e, id)).estado).toBe('EN_GESTION');
+    const h = await historialDe(e, id, 'clasificacion_finalizada');
+    expect(h.filter((x) => x.valor === 'NO').map((x) => x.motivo)).toEqual(['Reapertura.', 'Reapertura.']);
   });
 
   it('el cierre anterior no se «restaura» desde el historial: solo se cierra con finalizar', async () => {
     const id = await fichaEnAduana(e, { llena: true });
     await ponerPartida(id);
     await finalizar(e.ctx(e.brian), { referenciaId: id, motivoCerrarDeTodosModos: 'ok' });
-    await reabrir(e.ctx(e.brian), { referenciaId: id, motivo: 'Cambió el proveedor.' });
+    await reabrir(e.ctx(e.admin), { referenciaId: id, motivo: 'Cambió el proveedor.' });
 
     const h = await historialDeFichaDe(e.db, e.brian, id, new Date(), { campo: 'clasificacion_finalizada' });
     expect(h.items.some((i) => i.restaurable)).toBe(false); // la interfaz no ofrece «Restaurar»
@@ -415,8 +420,8 @@ describe('solicitar reapertura', () => {
     expect(await avisosDe(e, e.admin.usuarioId, 'reapertura_solicitada', id)).toHaveLength(1);
     expect(await avisosDe(e, e.brian.usuarioId, 'reapertura_solicitada', id)).toHaveLength(1);
 
-    // La agencia vuelve a ver la ficha por la asignacion activa y la reabre: la solicitud queda atendida.
-    await reabrir(e.ctx(e.brian), { referenciaId: id, motivo: 'Atendiendo la solicitud.' });
+    // El administrador atiende la solicitud y reabre: queda atendida.
+    await reabrir(e.ctx(e.admin), { referenciaId: id, motivo: 'Atendiendo la solicitud.' });
     const despues = (await asignacionesDe(e, id)).find((a) => a.pedido === 'revisar');
     expect(despues?.estado).toBe('hecha');
   });

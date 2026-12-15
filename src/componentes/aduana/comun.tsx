@@ -178,7 +178,7 @@ export function useCampoGuardable(o: OpcionesGuardable) {
     return () => clearTimeout(t);
   }, [estado]);
 
-  const ajeno = !!o.campo && !o.campo.propio && o.textoVigente.trim() !== '';
+  const ajeno = !!o.campo && !o.campo.propio && !o.campo.sinMotivo && o.textoVigente.trim() !== '';
 
   const terminar = useCallback((versionNueva?: number) => {
     sucio.current = false;
@@ -226,7 +226,7 @@ export function useCampoGuardable(o: OpcionesGuardable) {
       return;
     }
     if (estado === 'conflicto') return;
-    const necesitaMotivo = !!cfg.campo && !cfg.campo.propio && cfg.textoVigente.trim() !== '';
+    const necesitaMotivo = !!cfg.campo && !cfg.campo.propio && !cfg.campo.sinMotivo && cfg.textoVigente.trim() !== '';
     if (necesitaMotivo && motivo.trim() === '') {
       setEstado('motivo');
       setMensaje('');

@@ -18,6 +18,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { campoHistorial, referencia } from '@/db/esquema';
 import type { Ejecutor } from '@/db/tipos';
 import { CAMPOS, getCampo } from '@/dominio/campos';
+import { CORREO_HISTORICO } from '@/dominio/historico-importado';
 import { textoDeValor } from '@/dominio/mostrar-valor';
 import { eventoDeHistorialVisible, historialLimitado, motivoVisible } from '@/dominio/permisos';
 import type { Actor } from '../politicas/actor';
@@ -37,7 +38,9 @@ export const TOPE_HISTORIAL = 50_000;
  * primer valor de cada campo, con una autoria y una fecha de carga que no son «un cambio») y 2.000 referencias antiguas
  * llenarian el tope y encarecerian cada descarga. Siguen en la base y en el historial de cada campo en la ficha.
  */
-const NO_IMPORTADO = sql`not (${campoHistorial.origen} = 'sistema' and ${campoHistorial.tipoEvento} = 'fijar')`;
+// Tampoco las correcciones en bloque de lo importado (`importar/correcciones.ts`): las escribe la misma cuenta del sistema.
+const NO_IMPORTADO = sql`not (${campoHistorial.origen} = 'sistema' and ${campoHistorial.tipoEvento} = 'fijar')
+  and ${campoHistorial.autorId} is distinct from (select h.id from usuario h where h.email = ${CORREO_HISTORICO})`;
 
 export interface FilaHistorial {
   valores: Record<string, ValorCelda>;

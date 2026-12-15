@@ -228,11 +228,12 @@ export function BloqueCierre({
         abierto
         onCerrar={() => setReabriendo(false)}
         titulo="Reabrir la clasificación"
-        descripcion={`Vas a reabrir la clasificación de ${vista.codigo}. Escribe el motivo; la partida actual queda en el historial.`}
+        descripcion={`Vas a reabrir la clasificación de ${vista.codigo}. Podrás cambiar cualquier campo y volver a cerrarla; lo anterior queda en el historial.`}
         confirmar="Reabrir"
         cancelar="Todavía no"
         pedirMotivo
-        ayudaMotivo="Ejemplo: el proveedor cambió y hay que revisar la partida."
+        motivoOpcional
+        ayudaMotivo="Opcional. Ejemplo: el proveedor cambió y hay que revisar la partida."
         onConfirmar={async (motivo) => {
           const r = await reabrirAccion({ referenciaId: vista.referenciaId, motivo });
           if (!r.ok) throw new Error(r.mensaje);

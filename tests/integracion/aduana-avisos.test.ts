@@ -68,8 +68,8 @@ describe('avisos de la aduana: en la bandeja, en la misma transaccion', () => {
     await unAviso(e.admin.usuarioId, 'reapertura_solicitada', id);
     await unAviso(e.brian.usuarioId, 'reapertura_solicitada', id);
 
-    // 5) La aduana reabre: avisa a quien creo la ficha.
-    await reabrir(e.ctx(e.brian), { referenciaId: id, motivo: 'Atendiendo la solicitud.' });
+    // 5) El administrador reabre: avisa a quien creo la ficha.
+    await reabrir(e.ctx(e.admin), { referenciaId: id, motivo: 'Atendiendo la solicitud.' });
     await unAviso(e.edward.usuarioId, 'reabierta', id);
   });
 

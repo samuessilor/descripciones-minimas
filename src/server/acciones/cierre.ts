@@ -282,6 +282,12 @@ export interface EntradaMotivo {
   motivo: string;
 }
 
+/** Reabrir no exige motivo (decision de la jefa): si llega, queda en el historial; si no, la reapertura queda sin explicacion. */
+export const entradaReabrir = z.object({
+  referenciaId: z.uuid(),
+  motivo: textoLimpio().pipe(z.string().max(1000)).nullish(),
+});
+
 function exigirMotivo(motivo: string, mensaje: string): string {
   const m = motivoVisible(motivo);
   if (!m) throw new ErrorAccion('FALTA_MOTIVO', mensaje);
@@ -289,25 +295,25 @@ function exigirMotivo(motivo: string, mensaje: string): string {
 }
 
 /**
- * Reabrir (D-14, 8.1): solo `admin` o `aduana`, con motivo. Vuelve a EN_GESTION, `clasificada_en = null`,
+ * Reabrir (D-14, 8.1): solo `admin` o la supervisora general; el motivo es opcional. Vuelve a EN_GESTION, `clasificada_en = null`,
  * `dias_pausa` absorbe los dias cerrada, y se escribe `clasificacion_finalizada = NO` como evento del sistema con
  * el motivo. La partida y todo lo demas siguen intactos en el historial.
  */
 export async function reabrir(ctx: Contexto, entrada: unknown): Promise<{ ok: true; versionFicha: number }> {
-  const e = parsear(entradaMotivo, entrada);
+  const e = parsear(entradaReabrir, entrada);
   const ahora = ahoraDe(ctx);
   const actor = ctx.actor;
 
   return ctx.db.transaction(async (tx) => {
     const ficha = await cargarReferenciaBloqueada(tx, actor, e.referenciaId, ahora);
     if (!puede(actor, 'reabrir')) {
-      throw new ErrorAccion('SIN_PERMISO', 'Solo la aduana, un administrador o la supervisora general pueden reabrir una clasificación. Puedes solicitar su reapertura.');
+      throw new ErrorAccion('SIN_PERMISO', 'Solo un administrador o la supervisora general pueden reabrir una clasificación. Puedes solicitar su reapertura.');
     }
     exigirFichaEditable(ficha);
     if (ficha.estado !== 'CLASIFICADA' || !ficha.clasificadaEn) {
       throw new ErrorAccion('VALIDACION', 'Esta referencia no está clasificada, así que no hay nada que reabrir.');
     }
-    const motivo = exigirMotivo(e.motivo, 'Escribe por qué reabres la clasificación. Queda en el historial.');
+    const motivo = motivoVisible(e.motivo);
 
     const clasificadaEn = ficha.clasificadaEn;
     const clasificadaPor = ficha.clasificadaPor;
@@ -316,7 +322,7 @@ export async function reabrir(ctx: Contexto, entrada: unknown): Promise<{ ok: tr
       valor: 'NO',
       tipoEvento: 'sistema',
       versionEsperada: null,
-      motivo: `Reapertura. ${motivo}`,
+      motivo: motivo ? `Reapertura. ${motivo}` : 'Reapertura.',
       omitirIgualdad: true,
       ahora,
     });
@@ -375,7 +381,7 @@ export async function reabrir(ctx: Contexto, entrada: unknown): Promise<{ ok: tr
       accion: 'reabrir',
       entidad: 'referencia',
       entidadId: ficha.id,
-      detalle: { codigo: ficha.codigo, partida: ficha.partida, motivo },
+      detalle: { codigo: ficha.codigo, partida: ficha.partida, motivo: motivo ?? null },
       ip: ctx.ip,
       creadoEn: ahora,
     });

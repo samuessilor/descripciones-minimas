@@ -11,7 +11,7 @@ import ExcelJS from 'exceljs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { abrirSeccion, BLOQUES_ADUANA, contextoAutenticado, vigilarErrores } from './ayudas';
+import { pulsarHidratado, abrirSeccion, BLOQUES_ADUANA, contextoAutenticado, vigilarErrores } from './ayudas';
 
 // Varias areas comparten la maquina y el servidor de desarrollo compila al vuelo: margen amplio.
 const expect = esperar.configure({ timeout: 60_000 });
@@ -45,15 +45,18 @@ test.describe.configure({ mode: 'serial', timeout: 180_000 });
 let idFicha = '';
 let aduana: { contexto: BrowserContext; page: Page };
 let area: { contexto: BrowserContext; page: Page };
+let admin: { contexto: BrowserContext; page: Page };
 
 test.beforeAll(async ({ browser, request, baseURL }) => {
   idFicha = await preparar(request, baseURL as string, CODIGO, { nombre: 'Motor E2E (ejemplo)' });
   aduana = await contextoAutenticado(browser as Browser, request, 'aduana-a@desarrollo.invalid');
   area = await contextoAutenticado(browser as Browser, request, 'solicitante@desarrollo.invalid');
+  admin = await contextoAutenticado(browser as Browser, request, 'admin@desarrollo.invalid');
 });
 test.afterAll(async () => {
   await aduana?.contexto.close();
   await area?.contexto.close();
+  await admin?.contexto.close();
 });
 
 test('la zona de la aduana se ve y no tiene errores de consola', async () => {
@@ -180,14 +183,18 @@ test('el área no puede cerrar ni reabrir, pero sí solicitar la reapertura', as
   await expect(p.getByText('Enviamos tu solicitud').first()).toBeVisible();
 });
 
-test('la aduana ve la solicitud y reabre: vuelve a amarillo y la partida sigue', async () => {
-  const p = aduana.page;
+test('la aduana NO puede reabrir; el administrador ve la solicitud y reabre sin motivo: vuelve a amarillo y la partida sigue', async () => {
+  const pa = aduana.page;
+  await abrirZona(pa, idFicha);
+  await expect(pa.getByRole('button', { name: 'Reabrir clasificación' })).toHaveCount(0);
+  const p = admin.page;
   await abrirZona(p, idFicha);
   await expect(p.getByText(/pidió reabrirla/)).toBeVisible();
   await p.getByRole('button', { name: 'Reabrir clasificación' }).click();
   const d = p.getByRole('dialog', { name: 'Reabrir la clasificación' });
   await expect(d.getByText(`Vas a reabrir la clasificación de ${CODIGO}`)).toBeVisible();
-  await d.getByLabel('Motivo').fill('Cambió el proveedor.');
+  // El motivo es opcional: el boton esta activo sin escribirlo.
+  await expect(d.getByRole('button', { name: 'Reabrir', exact: true })).toBeEnabled();
   await d.getByRole('button', { name: 'Reabrir', exact: true }).click();
   await expect(p.getByText('Esta clasificación fue reabierta')).toBeVisible();
   await expect(p.getByLabel('Número de partida')).toHaveValue('8501.31.20.00');
@@ -371,4 +378,23 @@ test('las lecturas de la zona van por GET con la misma autenticación y el mismo
   expect(JSON.stringify(await sug.json())).toContain('8501.31.20.00');
   expect((await aduana.page.request.get(`/api/aduana/partidas?q=${'x'.repeat(61)}`)).status()).toBe(422);
   expect((await request.get('/api/aduana/partidas?q=8501')).status()).toBe(401);
+});
+
+test('«Reabrir» junto a «Eliminar» en la ficha: solo el administrador, con la referencia cerrada y sin motivo obligatorio', async () => {
+  // La referencia quedo cerrada en la prueba «cierre sin advertencias»: el area y la aduana no ven el boton.
+  for (const quien of [area, aduana]) {
+    await quien.page.goto(`/referencias/${idFicha}`);
+    await expect(quien.page.locator('[data-barra-ficha]')).toBeVisible({ timeout: 60_000 });
+    await expect(quien.page.getByTestId('reabrir-referencia')).toHaveCount(0);
+  }
+  const p = admin.page;
+  await p.goto(`/referencias/${idFicha}`);
+  await expect(p.locator('[data-barra-ficha]')).toBeVisible({ timeout: 60_000 });
+  await expect(p.getByTestId('eliminar-referencia')).toBeVisible();
+  await pulsarHidratado(p.getByTestId('reabrir-referencia'));
+  const d = p.getByRole('dialog', { name: `Reabrir la referencia ${CODIGO}` });
+  await expect(d.getByLabel('Motivo (opcional)')).toBeVisible();
+  await d.getByRole('button', { name: 'Reabrir', exact: true }).click(); // sin escribir motivo
+  await expect(p.getByText(`${CODIGO} quedó reabierta`).first()).toBeVisible();
+  await expect(p.getByTestId('reabrir-referencia')).toHaveCount(0); // ya no esta cerrada
 });

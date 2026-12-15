@@ -75,7 +75,8 @@ const SOLO: Record<Exclude<Accion, 'recordar' | 'reasignar' | 'archivar' | 'corr
   marcar_clasificada: ['admin', 'supervisor', 'aduana'],
   enviar_a: ['admin', 'supervisor', 'solicitante', 'aduana'],
   comentar: ['admin', 'supervisor', 'solicitante', 'aduana'],
-  reabrir: ['admin', 'supervisor', 'aduana'],
+  // Reabrir una clasificacion cerrada: solo el administrador y la supervisora general (decision de la jefa, 2026-12).
+  reabrir: ['admin', 'supervisor'],
   solicitar_reapertura: ['admin', 'supervisor', 'solicitante'],
   desarchivar: ['admin', 'supervisor'],
   descargar_excel: ROLES,

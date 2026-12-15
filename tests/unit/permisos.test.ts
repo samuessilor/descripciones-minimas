@@ -50,7 +50,7 @@ describe('matriz de permisos 3.3 (rol x accion)', () => {
     ['marcar_clasificada', { admin: true, supervisor: true, solicitante: false, aduana: true, lector: false }],
     ['enviar_a', { admin: true, supervisor: true, solicitante: true, aduana: true, lector: false }],
     ['adjuntar_foto', { admin: true, supervisor: true, solicitante: true, aduana: false, lector: false }],
-    ['reabrir', { admin: true, supervisor: true, solicitante: false, aduana: true, lector: false }],
+    ['reabrir', { admin: true, supervisor: true, solicitante: false, aduana: false, lector: false }],
     ['solicitar_reapertura', { admin: true, supervisor: true, solicitante: true, aduana: false, lector: false }],
     ['desarchivar', { admin: true, supervisor: true, solicitante: false, aduana: false, lector: false }],
     ['administrar', { admin: true, supervisor: false, solicitante: false, aduana: false, lector: false }],

@@ -268,11 +268,11 @@ describe('tipo «reabierta» y «reapertura_solicitada»', () => {
     await reabrir(e.ctx(e.admin, new Date(T0.getTime() + 86_400_000)), { referenciaId: id, motivo: 'La agencia pide corregir la partida.' });
     expect(await reparto('reabierta', id)).toEqual({ ...CERO, edward: 1, mant: 1, brian: 1 });
 
-    // segundo ciclo, ahora reabre la propia aduana: ella no se avisa a si misma
+    // segundo ciclo: la aduana cierra de nuevo y el admin reabre otra vez; quien reabre no se avisa a si mismo
     await finalizar(e.ctx(e.brian, new Date(T0.getTime() + 2 * 86_400_000)), { referenciaId: id, motivoCerrarDeTodosModos: 'ok' });
-    await reabrir(e.ctx(e.brian, new Date(T0.getTime() + 3 * 86_400_000)), { referenciaId: id, motivo: 'Otra vez.' });
-    // el admin que reabrio dejo a Brian un pendiente «clasificar» (de: admin) y desde entonces es remitente interesado en la ficha
-    expect(await reparto('reabierta', id)).toEqual({ ...CERO, edward: 2, mant: 2, brian: 1, admin: 1 });
+    await reabrir(e.ctx(e.admin, new Date(T0.getTime() + 3 * 86_400_000)), { referenciaId: id, motivo: 'Otra vez.' });
+    // el admin es remitente interesado en la ficha (dejo a Brian un pendiente «clasificar»), pero no se avisa a si mismo
+    expect(await reparto('reabierta', id)).toEqual({ ...CERO, edward: 2, mant: 2, brian: 2 });
     expect(await reparto('clasificada', id)).toEqual({ ...CERO, edward: 2, mant: 2, admin: 1 });
   });
 });

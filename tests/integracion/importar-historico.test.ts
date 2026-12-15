@@ -8,13 +8,13 @@
  *  - una importada se reabre y se corrige como cualquier otra, y el cambio SI aparece en el historial exportado.
  */
 import ExcelJS from 'exceljs';
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { account, asignacion, auditoria, campoHistorial, notificacion, organizacion, partidaArancelaria, referencia, usuario } from '@/db/esquema';
 import { COLUMNAS_HISTORICO, type Celda } from '@/dominio/plantilla-historico';
 import { NOMBRE_HISTORICO } from '@/dominio/historico-importado';
 import { buscar } from '@/server/acciones/buscar';
-import { reabrir } from '@/server/acciones/cierre';
+import { finalizar, reabrir } from '@/server/acciones/cierre';
 import { guardarCampo } from '@/server/acciones/guardar-campo';
 import { NombresUsuarios } from '@/server/exportar/filas';
 import { cargarHistorial } from '@/server/exportar/historial';
@@ -23,7 +23,8 @@ import { leerLibro } from '@/server/importar/leer-libro';
 import { crearPlantilla } from '@/server/importar/plantilla';
 import { cargarReferenciaVisible, listarReferencias } from '@/server/politicas/referencias';
 import { crearReferencia } from '@/server/acciones/crear-referencia';
-import { nuevoEscenario, rechazaCon, type Escenario } from './ayudas';
+import { crearSupervisora, nuevoEscenario, rechazaCon, type Escenario } from './ayudas';
+import { escribir } from './ayudas-aduana';
 
 let e: Escenario;
 beforeAll(async () => {
@@ -291,6 +292,26 @@ describe('carga', () => {
     expect(cambios.every((c) => c.evento !== 'Primer valor')).toBe(true);
     const todos = await e.db.select().from(campoHistorial).where(and(eq(campoHistorial.referenciaId, ids.IMP001!), eq(campoHistorial.campo, 'uso')));
     expect(todos.map((h) => h.versionCampo).sort()).toEqual([1, 2]);
+  });
+
+  it('la supervisora corrige tipo, area y campos de varias secciones de una importada reabierta y la vuelve a cerrar', async () => {
+    const angie = await crearSupervisora(e);
+    const id = ids.IMP001!;
+    // IMP-001 sigue reabierta por la prueba anterior: la corrige y la cierra la supervisora.
+    const [antes] = await e.db.select().from(referencia).where(eq(referencia.id, id));
+    expect(antes!.estado).toBe('EN_GESTION');
+
+    await escribir(e, angie, id, 'tipo_producto', 'REPUESTO');
+    await escribir(e, angie, id, 'area_responsable', 'Mantenimiento');
+    await escribir(e, angie, id, 'materia_constitutiva', 'Acero inoxidable');
+    await escribir(e, angie, id, 'marca', { texto: 'MARCA-CORREGIDA' });
+    await escribir(e, angie, id, 'observaciones_aduana', 'Corregido por la supervisora');
+
+    await finalizar(e.ctx(angie), { referenciaId: id, motivoCerrarDeTodosModos: 'Corrección de la supervisora' });
+    const [cerrada] = await e.db.select().from(referencia).where(eq(referencia.id, id));
+    expect(cerrada).toMatchObject({ estado: 'CLASIFICADA', tipoProducto: 'REPUESTO', clasificadaPor: angie.usuarioId });
+    const [area] = await e.db.select({ v: campoHistorial.valor }).from(campoHistorial).where(and(eq(campoHistorial.referenciaId, id), eq(campoHistorial.campo, 'area_responsable'))).orderBy(desc(campoHistorial.id)).limit(1);
+    expect(area?.v).toBe('Mantenimiento');
   });
 });
 

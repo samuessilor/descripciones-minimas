@@ -112,13 +112,13 @@ describe('reapertura: varios ciclos y dias de pausa', () => {
     expect(await avisosDe(e, e.edward.usuarioId, 'reabierta', id)).toHaveLength(2);
   });
 
-  it('reabrir el MISMO dia que se cerro no suma pausa; reabrir con motivo invisible o sin ser clasificada se rechaza', async () => {
+  it('reabrir el MISMO dia que se cerro no suma pausa; reabrir sin ser clasificada se rechaza y la aduana no puede reabrir', async () => {
     const id = await fichaListaParaCerrar('CIC-MISMO-DIA');
     await finalizar(e.ctx(e.brian, f('2026-01-10')), { referenciaId: id, motivoCerrarDeTodosModos: 'ok' });
-    expect(await codigoError(reabrir(e.ctx(e.brian, f('2026-01-10')), { referenciaId: id, motivo: '​  ' }))).toBe('FALTA_MOTIVO');
-    await reabrir(e.ctx(e.brian, f('2026-01-10')), { referenciaId: id, motivo: 'Me equivoque' });
+    expect(await codigoError(reabrir(e.ctx(e.brian, f('2026-01-10')), { referenciaId: id, motivo: 'Me equivoque' }))).toBe('SIN_PERMISO');
+    await reabrir(e.ctx(e.admin, f('2026-01-10')), { referenciaId: id });
     expect((await estadoDe(e, id)).diasPausa).toBe(0);
-    expect(await codigoError(reabrir(e.ctx(e.brian, f('2026-01-10')), { referenciaId: id, motivo: 'otra vez' }))).toBe('VALIDACION');
+    expect(await codigoError(reabrir(e.ctx(e.admin, f('2026-01-10')), { referenciaId: id, motivo: 'otra vez' }))).toBe('VALIDACION');
   });
 
   it('reabrir con el acceso de 30 dias de la agencia VENCIDO: la agencia no recupera la ficha, queda en gestion y el admin la ve «sin responsable»', async () => {

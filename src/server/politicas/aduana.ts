@@ -11,6 +11,7 @@ import { solicitudSinRespuesta, textoSolicitudAduana } from '@/dominio/completit
 import { diasEnGestion } from '@/dominio/dias-gestion';
 import { colorFicha, type ColorFicha, type EstadoFicha, type ModoCierre } from '@/dominio/estado';
 import { escaparLike, normalizarTexto } from '@/dominio/normalizacion';
+import { esCuentaDelHistorico } from '@/dominio/historico-importado';
 import { puede, puedeEscribirCampo, type TipoOrganizacion } from '@/dominio/permisos';
 import { estaVacio } from '@/dominio/valores';
 import { evaluarCierreDeFicha } from '../acciones/cierre';
@@ -25,6 +26,8 @@ export interface CampoAduanaVista {
   version: number;
   autor: string;
   propio: boolean;
+  /** Corregir este valor no pide motivo (lo puso la cuenta del sistema del historico). */
+  sinMotivo?: boolean;
   instante: string;
 }
 
@@ -107,17 +110,21 @@ export async function vistaAduana(ej: Ejecutor, actor: Actor, referenciaId: stri
   ]);
   const personas = ids.size
     ? await ej
-        .select({ id: usuario.id, nombre: usuario.nombre, organizacionId: usuario.organizacionId, organizacionTipo: usuario.organizacionTipo })
+        .select({ id: usuario.id, nombre: usuario.nombre, organizacionId: usuario.organizacionId, organizacionTipo: usuario.organizacionTipo, email: usuario.email })
         .from(usuario)
         .where(inArray(usuario.id, [...ids]))
     : [];
   const porId = new Map(personas.map((p) => [p.id, { ...p, organizacionTipo: p.organizacionTipo as TipoOrganizacion }]));
+  const deSistema = (id: string): boolean => {
+    const p = porId.get(id);
+    return !!p && esCuentaDelHistorico(p.email);
+  };
   const nombre = (id: string | null | undefined): string => (id ? nombreDeAutor(actor, porId.get(id)) : 'Alguien');
 
   const campo = (clave: string): CampoAduanaVista | null => {
     const e = datos[clave];
     if (!e) return null;
-    return { valor: e.v, version: e.n, autor: nombre(e.a), propio: e.a === actor.usuarioId, instante: e.t };
+    return { valor: e.v, version: e.n, autor: nombre(e.a), propio: e.a === actor.usuarioId, sinMotivo: deSistema(e.a), instante: e.t };
   };
 
   // ---- partida y restriccion -----------------------------------------------------------------------
@@ -156,7 +163,7 @@ export async function vistaAduana(ej: Ejecutor, actor: Actor, referenciaId: stri
     .limit(1);
   if (solicitud && !porId.has(solicitud.de)) {
     const [u] = await ej
-      .select({ id: usuario.id, nombre: usuario.nombre, organizacionId: usuario.organizacionId, organizacionTipo: usuario.organizacionTipo })
+      .select({ id: usuario.id, nombre: usuario.nombre, organizacionId: usuario.organizacionId, organizacionTipo: usuario.organizacionTipo, email: usuario.email })
       .from(usuario)
       .where(eq(usuario.id, solicitud.de))
       .limit(1);

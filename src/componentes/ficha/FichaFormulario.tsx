@@ -1,8 +1,9 @@
 'use client';
 
-import { Copy, EllipsisVertical, Lock, Pencil, Trash2, TriangleAlert, CircleCheck, WifiOff } from 'lucide-react';
+import { Copy, EllipsisVertical, Lock, LockOpen, Pencil, Trash2, TriangleAlert, CircleCheck, WifiOff } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { reabrirAccion } from '@/app/acciones/aduana';
 import { eliminarReferenciaAccion } from '@/app/acciones/ficha';
 import { avisarCambioDeFicha, avisarCampoGuardado, EVENTO_FICHA_CAMBIADA } from '@/componentes/colaboracion/api';
 import { alVolverDePestana, EVENTO_PRESENCIA, sondearConBackoff } from '@/componentes/colaboracion/presencia';
@@ -103,6 +104,7 @@ export function FichaFormulario({
   const [activa, setActiva] = useState<Seccion>('producto');
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [eliminando, setEliminando] = useState(false);
+  const [reabriendo, setReabriendo] = useState(false);
   const router = useRouter();
   const { avisar } = useAvisos();
   const [ultimoGuardado, setUltimoGuardado] = useState<number | null>(null);
@@ -378,6 +380,8 @@ export function FichaFormulario({
   const puedeSimilar = puede(actor, 'crear_referencia');
   // Eliminar (administrador y supervisora general): la referencia, cerrada o pendiente, se borra con todo lo suyo.
   const puedeEliminar = puede(actor, 'supervisar');
+  // Reabrir (administrador y supervisora general): una clasificacion cerrada vuelve a edicion, sin motivo obligatorio.
+  const puedeReabrir = puede(actor, 'reabrir') && ficha.estado === 'CLASIFICADA' && !ficha.archivada;
   const verde = ficha.color === 'verde';
   const textoSello = verde ? 'Clasificada' : 'Pendiente';
 
@@ -468,6 +472,13 @@ export function FichaFormulario({
           <span className="max-sm:hidden">
             <BotonEnviarA referenciaId={ficha.id} />
           </span>
+          {puedeReabrir ? (
+            <Boton variante="secundario" onClick={() => setReabriendo(true)} data-testid="reabrir-referencia">
+              <LockOpen aria-hidden className="size-4" />
+              <span className="max-sm:sr-solo">Reabrir</span>
+              <span className="sr-solo"> referencia</span>
+            </Boton>
+          ) : null}
           {puedeEliminar ? (
             <Boton variante="peligro" onClick={() => setEliminando(true)} data-testid="eliminar-referencia">
               <Trash2 aria-hidden className="size-4" />
@@ -740,6 +751,27 @@ export function FichaFormulario({
         </p>
         <BotonEnviarA referenciaId={ficha.id} />
       </div>
+
+      {puedeReabrir && reabriendo ? (
+        <DialogoConfirmacion
+          abierto
+          onCerrar={() => setReabriendo(false)}
+          titulo={`Reabrir la referencia ${ficha.codigo}`}
+          descripcion="Vuelve a edición: podrás cambiar cualquier campo de Producto, Detalle, Especificaciones y la zona de aduana, y después cerrarla de nuevo. Lo anterior queda en el historial."
+          confirmar="Reabrir"
+          cancelar="Todavía no"
+          pedirMotivo
+          motivoOpcional
+          ayudaMotivo="Opcional. Sirve para dejar constancia de qué se va a corregir."
+          onConfirmar={async (motivo) => {
+            const r = await reabrirAccion({ referenciaId: ficha.id, motivo });
+            if (!r.ok) throw new Error(r.mensaje);
+            avisar({ tipo: 'info', titulo: `${ficha.codigo} quedó reabierta`, descripcion: 'Corrige lo que haga falta y vuelve a cerrar la clasificación.' });
+            avisarCierreCambiado(ficha.id);
+            void refrescar();
+          }}
+        />
+      ) : null}
 
       {puedeEliminar ? (
         <DialogoConfirmacion

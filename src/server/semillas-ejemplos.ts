@@ -423,11 +423,11 @@ export async function sembrarEjemplos(db: Db): Promise<void> {
   const rodamiento = await crear(db, carla, f.rodamiento);
   await enviar(db, carla, rodamiento, edgar, 'Falta el fabricante y el país de origen; tú conoces al proveedor.', 'completar', ['producto', 'detalle']);
 
-  // 12) Clasificada y luego reabierta por la aduana (en gestion, etiqueta «Reabierta», pendiente para ella).
+  // 12) Clasificada y luego reabierta por el administrador (en gestion, etiqueta «Reabierta», pendiente para ella).
   const carbon = await crear(db, edgar, f.carbon);
   await enviar(db, edgar, carbon, aduanaA);
   await cerrar(db, aduanaA, carbon, '8421.39.90.00');
-  await reabrir({ db, actor: aduanaA }, { referenciaId: carbon, motivo: 'El fabricante cambió el medio filtrante; hay que actualizar la descripción.' });
+  await reabrir({ db, actor: await actorPorEmail(db, 'admin@desarrollo.invalid') }, { referenciaId: carbon, motivo: 'El fabricante cambió el medio filtrante; hay que actualizar la descripción.' });
   await envejecer(db, [
     // Detenidas y antiguas, para que el Resumen muestre «sin moverse» y los dias de espera de cada persona.
     { id: lampara, solicitada: 9, movida: 6 },
