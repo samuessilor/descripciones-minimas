@@ -9,13 +9,13 @@
  *  - es idempotente y, con `aplicar: false`, solo cuenta lo que haria.
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { campoHistorial, referencia, usuario } from '@/db/esquema';
+import { campoHistorial, partidaArancelaria, referencia, usuario } from '@/db/esquema';
 import type { Datos } from '@/db/esquema/nucleo';
 import type { Db } from '@/db/tipos';
 import type { TipoProducto } from '@/dominio/campos';
 import { construirTextoBusqueda } from '@/dominio/busqueda';
 import { fechaBogota } from '@/dominio/dias-gestion';
-import { CORREO_HISTORICO } from '@/dominio/historico-importado';
+import { CORREO_HISTORICO, instanteDeFecha } from '@/dominio/historico-importado';
 import { normalizarCodigo } from '@/dominio/normalizacion';
 import { interpretarFila } from '@/dominio/plantilla-historico';
 import { estaVacio, valoresIguales } from '@/dominio/valores';
@@ -127,13 +127,15 @@ export interface ResultadoCorreccionCampos {
  * Corrige campos de referencias ya cargadas del historico con lo que dice un Excel corregido (la misma plantilla del importador).
  * Cada valor se interpreta igual que al importar. Solo cambia un campo si la referencia sigue siendo del historico Y ese campo lo
  * puso todavia la cuenta del sistema (lo que una persona escribio no se pisa). Un campo que el Excel ya no trae se vacia (era un dato
- * equivocado); con `soloSiVacio` un campo solo se llena cuando esta vacio. Deja un hecho nuevo en el historial por cada cambio.
+ * equivocado, salvo con `sinVaciar`); con `soloSiVacio` un campo solo se llena cuando esta vacio. Deja un hecho nuevo en el
+ * historial por cada cambio. La descripcion, la partida y la fecha de solicitud tambien viven en una columna: se actualizan las dos.
+ * `fecha_clasificacion` no es un campo de la ficha: mueve la fecha de cierre y lo anota como version nueva del cierre.
  */
 export async function corregirCamposDelHistorico(
   db: Db,
   filas: readonly FilaLeida[],
   campos: readonly string[],
-  opciones: { aplicar: boolean; ahora?: Date; soloSiVacio?: readonly string[]; motivo?: string },
+  opciones: { aplicar: boolean; ahora?: Date; soloSiVacio?: readonly string[]; sinVaciar?: boolean; motivo?: string },
 ): Promise<ResultadoCorreccionCampos> {
   const ahora = opciones.ahora ?? new Date();
   const motivo = opciones.motivo ?? 'Corrección de datos del histórico.';
@@ -142,14 +144,17 @@ export async function corregirCamposDelHistorico(
   const hoy = fechaBogota(ahora);
 
   const r: ResultadoCorreccionCampos = { cambios: 0, porCampo: {}, referenciasTocadas: 0, noEncontradas: [], noSonDelHistorico: [], conErrores: 0 };
-  const nuevos = new Map<string, { codigo: string; valores: Map<string, unknown> }>();
+  const nuevos = new Map<string, { codigo: string; valores: Map<string, unknown>; fechaClasificacion: string | null }>();
   for (const leida of filas) {
     const res = interpretarFila(leida.fila, leida.celdas, { hoy, catalogos });
     if (!res.ok) {
       r.conErrores++;
       continue;
     }
-    if (!nuevos.has(res.fila.codigoNorm)) nuevos.set(res.fila.codigoNorm, { codigo: res.fila.codigo, valores: new Map(res.fila.valores) });
+    if (!nuevos.has(res.fila.codigoNorm)) {
+      const fechaClasificacion = res.fila.sinFechaClasificacion ? null : res.fila.fechaClasificacion;
+      nuevos.set(res.fila.codigoNorm, { codigo: res.fila.codigo, valores: new Map(res.fila.valores), fechaClasificacion });
+    }
   }
 
   const normas = [...nuevos.keys()];
@@ -168,12 +173,41 @@ export async function corregirCamposDelHistorico(
         const nuevo = nuevos.get(f.codigoNorm)!;
         const datos: Datos = { ...(f.datos ?? {}) };
         let hubo = false;
+        let cerradaEn: Date | null = null;
         for (const campo of campos) {
+          if (campo === 'fecha_clasificacion') {
+            const cierre = datos.clasificacion_finalizada;
+            const fecha = nuevo.fechaClasificacion;
+            if (!fecha || !f.clasificadaEn || (cierre && cierre.a !== h.id) || fechaBogota(f.clasificadaEn) === fecha) continue;
+            r.cambios++;
+            r.porCampo[campo] = (r.porCampo[campo] ?? 0) + 1;
+            hubo = true;
+            if (!opciones.aplicar) continue;
+            cerradaEn = new Date(Math.min(instanteDeFecha(fecha).getTime(), ahora.getTime()));
+            const v = (cierre?.n ?? 0) + 1;
+            await tx.insert(campoHistorial).values({
+              referenciaId: f.id,
+              campo: 'clasificacion_finalizada',
+              versionCampo: v,
+              tipoEvento: 'fijar',
+              valor: 'SI',
+              baseVersion: v - 1,
+              motivo,
+              autorId: h.id,
+              rol: 'lector',
+              organizacionId: h.organizacionId,
+              origen: 'sistema',
+              creadoEn: cerradaEn,
+            });
+            datos.clasificacion_finalizada = { v: 'SI', n: v, a: h.id, o: h.organizacionId, t: cerradaEn.toISOString() };
+            continue;
+          }
           const actual = datos[campo];
           const valor = nuevo.valores.has(campo) && !estaVacio(nuevo.valores.get(campo)) ? nuevo.valores.get(campo) : null;
           if (actual && actual.a !== h.id) continue; // lo toco una persona
           const habia = !!actual && !estaVacio(actual.v);
           if (habia && opciones.soloSiVacio?.includes(campo)) continue;
+          if (valor === null && opciones.sinVaciar) continue;
           if ((!habia && valor === null) || (habia && valor !== null && valoresIguales(actual!.v, valor))) continue;
           r.cambios++;
           r.porCampo[campo] = (r.porCampo[campo] ?? 0) + 1;
@@ -202,12 +236,21 @@ export async function corregirCamposDelHistorico(
         tocadasLote++;
         if (opciones.aplicar) {
           const plano = Object.fromEntries(Object.entries(datos).map(([k, e]) => [k, e.v]));
+          // Una columna propia solo se recalcula si ese campo esta entre los que se corrigen: el resto queda como estaba.
+          const nombreProducto = campos.includes('nombre_producto') && typeof plano.nombre_producto === 'string' ? plano.nombre_producto : f.nombreProducto;
+          const partida = campos.includes('partida_arancelaria') ? ((plano.partida_arancelaria as string | null | undefined) ?? null) : f.partida;
+          const fechaSolicitud = campos.includes('fecha_solicitud') && typeof plano.fecha_solicitud === 'string' ? plano.fecha_solicitud : f.fechaSolicitud;
+          if (partida && partida !== f.partida) await tx.insert(partidaArancelaria).values({ codigo: partida, origen: 'aduana', creadaPor: h.id }).onConflictDoNothing();
           await tx
             .update(referencia)
             .set({
               datos,
+              nombreProducto,
+              partida,
+              fechaSolicitud,
+              ...(cerradaEn ? { clasificadaEn: cerradaEn } : {}),
               version: sql`${referencia.version} + 1`,
-              textoBusqueda: construirTextoBusqueda({ codigo: f.codigo, nombreProducto: f.nombreProducto, partida: f.partida, valores: plano }),
+              textoBusqueda: construirTextoBusqueda({ codigo: f.codigo, nombreProducto, partida, valores: plano }),
             })
             .where(and(eq(referencia.id, f.id), eq(referencia.clasificadaPor, h.id)));
         }

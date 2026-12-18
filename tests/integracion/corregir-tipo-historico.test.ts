@@ -150,3 +150,48 @@ describe('corregirCamposDelHistorico', () => {
     expect(hist.filas.filter((x) => x.valores.codigo === 'CAM-004')).toHaveLength(0);
   });
 });
+
+describe('corregirCamposDelHistorico: campos con columna propia', () => {
+  const con = (codigo: string, extra: Record<string, Celda>): Record<string, Celda> => ({ ...fila(codigo), ...extra });
+  const campos = ['nombre_producto', 'partida_arancelaria', 'fecha_solicitud', 'fecha_clasificacion'];
+  const nuevo = () =>
+    libroCon([con('COL-001', { nombre_producto: 'DESCRIPCION BUENA', partida_arancelaria: '9033000000', fecha_solicitud: '2024-02-15', fecha_clasificacion: '2024-02-20' })]).then(leerLibro);
+
+  beforeAll(async () => {
+    const lectura = await leerLibro(await libroCon([con('COL-001', { uso: 'SE QUEDA' }), con('COL-002', { uso: 'NO SE VACIA' })]));
+    await aplicarImportacion(e.db, await planificarImportacion(e.db, lectura.filas, new Date('2026-12-01T15:00:00Z')), { archivo: 'columnas.xlsx' });
+  });
+
+  it('cambia la columna y el dato vigente, y es idempotente', async () => {
+    const r = await corregirCamposDelHistorico(e.db, (await nuevo()).filas, campos, { aplicar: true });
+    expect(r.porCampo).toEqual({ nombre_producto: 1, partida_arancelaria: 1, fecha_solicitud: 1, fecha_clasificacion: 1 });
+    const f = await tipoDe('COL-001');
+    expect(f.nombreProducto).toBe('DESCRIPCION BUENA');
+    expect(f.partida).toBe('9033.00.00.00');
+    expect(f.datos?.partida_arancelaria?.v).toBe('9033.00.00.00');
+    expect(f.fechaSolicitud).toBe('2024-02-15');
+    expect(f.clasificadaEn?.toISOString().slice(0, 10)).toBe('2024-02-20');
+    expect(f.textoBusqueda).toContain('descripcion buena');
+    expect(f.estado).toBe('CLASIFICADA');
+    expect((await corregirCamposDelHistorico(e.db, (await nuevo()).filas, campos, { aplicar: true })).cambios).toBe(0);
+  });
+
+  it('corregir un solo campo no reescribe las columnas de partida, descripcion ni fecha', async () => {
+    const f = await tipoDe('COL-001');
+    await e.db.update(referencia).set({ partida: null }).where(eq(referencia.id, f.id)); // columna distinta del dato vigente a proposito
+    const lectura = await leerLibro(await libroCon([con('COL-001', { nombre_producto: 'DESCRIPCION BUENA', partida_arancelaria: '9033000000', fecha_solicitud: '2024-02-15', fecha_clasificacion: '2024-02-20', uso: 'SOLO ESTE CAMBIA' })]));
+    const r = await corregirCamposDelHistorico(e.db, lectura.filas, ['uso'], { aplicar: true });
+    expect(r.porCampo).toEqual({ uso: 1 });
+    const g = await tipoDe('COL-001');
+    expect(g.partida).toBeNull();
+    expect(g.nombreProducto).toBe('DESCRIPCION BUENA');
+    expect(g.datos?.uso?.v).toBe('SOLO ESTE CAMBIA');
+  });
+
+  it('con sinVaciar no borra un valor que el archivo no trae', async () => {
+    const lectura = await leerLibro(await libroCon([con('COL-002', {})]));
+    const r = await corregirCamposDelHistorico(e.db, lectura.filas, ['uso'], { aplicar: true, sinVaciar: true });
+    expect(r.cambios).toBe(0);
+    expect((await tipoDe('COL-002')).datos?.uso?.v).toBe('NO SE VACIA');
+  });
+});

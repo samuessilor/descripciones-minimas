@@ -3,7 +3,7 @@
  *
  * Corrige campos de referencias YA cargadas del historico con un Excel corregido (la misma plantilla del importador). Solo toca
  * lo que sigue siendo del historico y que todavia puso la cuenta del sistema; un campo que el Excel ya no trae se vacia.
- * Sin --aplicar es una prueba en seco. Usa `DATABASE_URL_UNPOOLED` o `DATABASE_URL`; sin ninguna, la PGlite local.
+ * Con --sin-vaciar nunca borra un valor. Sin --aplicar es una prueba en seco. Usa `DATABASE_URL_UNPOOLED` o `DATABASE_URL`; sin ninguna, la PGlite local.
  * El Excel lleva datos de la empresa: debe quedar FUERA del repositorio.
  */
 import { existsSync } from 'node:fs';
@@ -19,6 +19,7 @@ const valorDe = (b: string): string | undefined => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const aplicar = args.includes('--aplicar');
+const sinVaciar = args.includes('--sin-vaciar');
 const campos = (valorDe('--campos') ?? '').split(',').map((c) => c.trim()).filter(Boolean);
 const soloSiVacio = (valorDe('--solo-si-vacio') ?? '').split(',').map((c) => c.trim()).filter(Boolean);
 const archivo = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--campos' && args[i - 1] !== '--solo-si-vacio');
@@ -44,7 +45,7 @@ try {
   console.log(`Base: ${url ? `${conexion.tipo} · ${new URL(url).host}` : `PGlite local (${c.PGLITE_DIR})`}`);
   const lectura = await leerLibro(ruta);
   console.log(`${lectura.filas.length} fila(s) en ${ruta} → campos ${campos.join(', ')}${aplicar ? ' (REAL)' : ' (prueba en seco)'}`);
-  const r = await corregirCamposDelHistorico(conexion.db, lectura.filas, campos, { aplicar, soloSiVacio });
+  const r = await corregirCamposDelHistorico(conexion.db, lectura.filas, campos, { aplicar, soloSiVacio, sinVaciar });
   const por = Object.entries(r.porCampo).map(([k, n]) => `${k}: ${n}`).join(' · ');
   console.log(`${aplicar ? '✔ Cambios' : 'Cambiaría'}: ${r.cambios} en ${r.referenciasTocadas} referencia(s) (${por || 'ninguno'})`);
   console.log(`No están en la plataforma: ${r.noEncontradas.length} · ya no son del histórico: ${r.noSonDelHistorico.length} · filas con errores: ${r.conErrores}`);
