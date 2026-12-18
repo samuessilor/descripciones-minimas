@@ -1,6 +1,6 @@
 /**
  * `npm run plantilla:historico -- [salida.xlsx] [--desde-bd]`: crea el Excel para cargar el historico (hoja de instrucciones,
- * hoja `Referencias` con listas desplegables y hoja `Listas`). Por defecto lo deja en `..\datos\plantilla-historico.xlsx`
+ * hoja `Referencias` con listas desplegables y hoja `Listas`). Por defecto lo deja en `..\datos\cargas\plantilla-historico.xlsx`
  * (fuera del repositorio). Con --desde-bd las listas de unidad y aspecto salen del catalogo vivo de la base configurada;
  * sin ella, de los valores iniciales.
  */
@@ -14,7 +14,7 @@ import { crearPlantilla } from '../src/server/importar/plantilla';
 
 const args = process.argv.slice(2);
 const raiz = resolve(import.meta.dirname, '..');
-const salida = resolve(args.find((a) => !a.startsWith('--')) ?? resolve(raiz, '..', 'datos', 'plantilla-historico.xlsx'));
+const salida = resolve(args.find((a) => !a.startsWith('--')) ?? resolve(raiz, '..', 'datos', 'cargas', 'plantilla-historico.xlsx'));
 const rel = relative(raiz, salida);
 if (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`)) {
   console.error(`${salida} quedaría dentro del repositorio (${raiz}). Elige una ruta fuera de él.`);

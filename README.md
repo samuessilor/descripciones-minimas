@@ -222,7 +222,7 @@ despierta.
    # $env:BETTER_AUTH_SECRET = '<32+ caracteres>'   # solo si este equipo no tiene .env.local
    npm run db:migrate                             # aplica todas las migraciones de drizzle/ (hoy 0000-0011)
    npm run seed -- --solo-maestros                # solo catálogos, restricciones y partidas (sin usuarios ni fichas [DESARROLLO])
-   npm run cuentas:iniciales -- ..\datos\cuentas.json --salida ..\datos\claves-entregables.txt   # administrador, una cuenta por area y por agencia (formato: cuentas.ejemplo.json)
+   npm run cuentas:iniciales -- ..\datos\cuentas-y-claves\cuentas.json --salida ..\datos\cuentas-y-claves\claves-entregables.txt   # administrador, una cuenta por area y por agencia (formato: cuentas.ejemplo.json)
    # Contraseña inicial: la de cada cuenta en el archivo (o, sin ella, la convención de docs/DESPLIEGUE-VERCEL.md); se cambia al primer ingreso.
    # (Solo el administrador, con contraseña aleatoria: npm run admin:inicial -- usuario "Nombre Apellido")
    ```

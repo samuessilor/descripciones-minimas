@@ -10,7 +10,7 @@
  *   --informe <ruta>  donde guardar el informe (por defecto, junto al archivo: «<archivo>-informe.xlsx»).
  *
  * Idempotente: lo que ya esta en la plataforma se omite (nunca se sobrescribe), asi que despues de corregir el Excel se puede
- * volver a correr con el mismo archivo. Usa `DATABASE_URL_UNPOOLED` o `DATABASE_URL` (la de Neon, desde `datos\\desplegar-bd.ps1`
+ * volver a correr con el mismo archivo. Usa `DATABASE_URL_UNPOOLED` o `DATABASE_URL` (la de Neon, desde `datos\\scripts\\desplegar-bd.ps1`
  * con el portapapeles, o la que se defina en la consola); sin ninguna, la PGlite local (con el servidor DETENIDO).
  * El archivo y el informe llevan datos de la empresa: deben quedar FUERA del repositorio.
  */

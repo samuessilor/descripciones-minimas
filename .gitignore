@@ -23,3 +23,11 @@ npm-debug.log*
 
 # cuentas reales (correos de la empresa)
 cuentas.json
+
+# datos de la empresa: nunca al repositorio (viven en ..\datos)
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.tsv
+informes/
