@@ -123,7 +123,9 @@ export async function escribirLibro(
   },
 ): Promise<void> {
   const libro = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: salida, useStyles: true, useSharedStrings: true });
-  libro.creator = 'Descripciones mínimas';
+  // Autor del archivo: lo que Excel muestra en Propiedades > Autor (decision de Samuel, 2026-12-18).
+  libro.creator = 'Samuel Galeano Alvis';
+  libro.lastModifiedBy = 'Samuel Galeano Alvis';
   libro.created = new Date();
 
   // ---- Hoja Base -----------------------------------------------------------------------------------------

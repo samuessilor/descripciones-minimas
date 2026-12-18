@@ -117,6 +117,12 @@ describe('estructura del libro (P-06)', () => {
     expect(COLUMNAS_BASE.length).toBe(45);
   });
 
+  it('el libro lleva como autor a Samuel Galeano Alvis', async () => {
+    const { libro } = await descargar();
+    expect(libro.creator).toBe('Samuel Galeano Alvis');
+    expect(libro.lastModifiedBy).toBe('Samuel Galeano Alvis');
+  });
+
   it('congela la fila 1 y la primera columna, y deja autofiltro sobre todos los encabezados', async () => {
     const { libro } = await descargar();
     const base = libro.getWorksheet('Base')!;
